@@ -26,9 +26,11 @@ Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It b
 
 ## The ink & paper engine
 
-Want a better experience for reading than what you already know?.
+Want a better experience for reading than what you already know?
 The new Ink & Paper engine will take into consideration your texture, color and ink and will make the ink blend into the chosen paper.
 It's subtle, it's cool and it improves your reading experience.
+
+It's not just some filters and a background picture. It's the real deal!
 
 <div align="center">
   <img src="readme/inks.png" alt="The new Ink &amp; Paper engine: the quick brown fox jumps over the lazy dog in each of the six inks, on Laid paper" width="100%">
