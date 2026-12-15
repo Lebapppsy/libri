@@ -63,7 +63,7 @@ Grab the APK from [Releases](../../releases) and open it on your phone. Android 
 
 ## Bugs
 
-**Settings › Benchmarks › Copy crash log**, then paste it in a [new issue](../../issues).
+**Settings › About › Report a problem › Copy report**, then paste it in a [new issue](../../issues).
 
 <div align="center">
 
