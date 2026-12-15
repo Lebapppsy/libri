@@ -60,6 +60,12 @@ No account, no cloud, no tracking.
 
 Libri goes online only to look up a word you select or to fetch a translation you asked for. That's it.
 
+## Dependencies
+
+The book engine and the ink & paper engine have none. Every line of them is Libri's own, in pure Kotlin.
+
+The app itself uses just two: Media3, to play audiobooks, and ML Kit, to translate right on the phone.
+
 ## Install
 
 Grab the APK from [Releases](../../releases) and open it on your phone. Android 15 or newer.
