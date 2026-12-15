@@ -56,7 +56,10 @@ jobs:
           if [ -z "$KEYSTORE" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
             echo "::error::The secrets LIBRI_KEYSTORE, LIBRI_KEY_ALIAS and LIBRI_KEY_PASSWORD are needed"; exit 1
           fi
-          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/libri.jks"
+          # A secret pasted on GitHub's page can carry a line break: none of the three has one of its own.
+          printf '%s' "$KEYSTORE" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/libri.jks"
+          KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')
+          KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')
           # A properties file: a backslash in a value is written doubled.
           esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
           { echo "storeFile=$RUNNER_TEMP/libri.jks"; echo "keyAlias=$(esc "$KEY_ALIAS")"; echo "password=$(esc "$KEY_PASSWORD")"; } > keystore.properties
