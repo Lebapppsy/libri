@@ -1,7 +1,8 @@
 <div align="center">
 
+  <a href="https://github.com/Sadsnake1/libri/releases/latest"><img src="https://img.shields.io/github/v/release/Sadsnake1/libri?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a&color=8B5CF6" alt="Version"></a>
   <img src="https://img.shields.io/badge/Android-15%2B-10B981?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a" alt="Android 15+">
-  <img src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a1a" alt="MIT">
+  <a href="https://github.com/Sadsnake1/libri/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a1a" alt="MIT"></a>
 
   <h1>Libri</h1>
 
@@ -69,7 +70,9 @@ Grab the APK from [Releases](../../releases) and open it on your phone. Android 
 
 MIT. Fonts under the SIL Open Font License, icons by Lucide.
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black&labelColor=1a1a1a)](https://buymeacoffee.com/sadsnake1)
+<a href="https://www.buymeacoffee.com/sadsnake1" target="_blank">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="200">
+</a>
 
 Cheers!
 
