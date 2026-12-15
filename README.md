@@ -14,16 +14,14 @@
 </div>
 
 Most reading apps are a web page in a box. Libri is not that!
+No web view, no account, no ads, no dependecies. Yada-yada-yada...
 
-No web view, no account, no ads.
-
-An all-new Book engine, an Ink & Paper engine and a fast AudioBook pairing algo!
-
-Libri is simple & easy to use. It thinks fast and it works fast.
+Libri packs an all-new Book engine, an Ink & Paper engine and a fast Audiobook pairing algo! New stuff here...really new stuff!
+Most of all, Libri is simple & easy to use and it thinks fast and it works fast.
 
 ## The Libri engine
 
-Fast & smooth, ready to compete with even the biggest ones out there.
+Fastest & smoothest, ready to compete with even the biggest ones out there.
 
 Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It breaks a whole paragraph's lines at once, like a printed book, hyphenates, hangs the quotes in the margin and opens a chapter with a drop cap. And it's quick: a new book's first page in about a tenth of a second.
 
