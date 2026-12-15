@@ -32,7 +32,7 @@ The new Ink & Paper engine will take into consideration your texture, color and 
 It's subtle, it's cool and it improves your reading experience.
 
 <div align="center">
-  <img src="readme/inks.png" alt="The quick brown fox jumps over the lazy dog in each of the six inks, on Laid paper" width="100%">
+  <img src="readme/inks.png" alt="The new Ink &amp; Paper engine: the quick brown fox jumps over the lazy dog in each of the six inks, on Laid paper" width="100%">
 </div>
 
 ## Audio Books pairing
@@ -49,6 +49,10 @@ Pair any audiobook with any book you have and jump to your last position. It goe
 ## And the rest
 
 A fast online dictionary that just works. Translate a passage right on the phone. Highlights, stats, reviews, an e-ink mode and moooore. Much more.
+
+<div align="center">
+  <img src="readme/reviews.png" alt="Reviews and Insights: the year's wall of finished books with their stars, beside the year's reading and listening time" width="100%">
+</div>
 
 ## Local, and only local
 
