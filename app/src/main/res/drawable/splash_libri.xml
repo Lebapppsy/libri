@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Libri on the opening screen: the bookmark of kit/LibriFace (its happy face, one arm waving), square at the top as it is
+     in the app; the app's icon keeps its own artwork. In LibriFace's units, inside the splash's circle (two thirds of the box).
+     288 dp, as Android's splash screen asks of its icon, drawn once at the start (VectorRaster). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorRaster"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.58" android:scaleY="0.58" android:translateY="32">
+        <path android:fillColor="#000000" android:pathData="M150,10 L362,10 L362,392 L256,322 L150,392 Z" />
+        <path android:strokeColor="#000000" android:strokeWidth="18" android:strokeLineCap="round" android:pathData="M156,250 Q104,236 96,190" />
+        <path android:strokeColor="#000000" android:strokeWidth="18" android:strokeLineCap="round" android:pathData="M356,250 Q408,264 420,310" />
+        <path android:fillColor="#FFFFFF" android:pathData="M198,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M282,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="12" android:strokeLineCap="round" android:pathData="M234,222 Q256,246 278,222" />
+    </group>
+</vector>

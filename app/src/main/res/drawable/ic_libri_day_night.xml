@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Libri's own day and night (design/icons/libri/README.md): a page, its lower right half dark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M 7.5 2.5 H 16.5 A 2.5 2.5 0 0 1 19 5 V 19 A 2.5 2.5 0 0 1 16.5 21.5 H 7.5 A 2.5 2.5 0 0 1 5 19 V 5 A 2.5 2.5 0 0 1 7.5 2.5 Z"
+        android:strokeColor="#FF000000" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- The dark half reaches under the outline (to its middle), so no light seam shows where they meet. -->
+    <path android:pathData="M 5.29 21.5 L 18.71 2.5 L 19 3 L 19 19 A 2.5 2.5 0 0 1 16.5 21.5 Z" android:fillColor="#FF000000" />
+</vector>

@@ -1,0 +1,122 @@
+the text: 1500 sentences, 39130 characters; the audiobook: 34067243 samples (2129.20 s)
+PAIRING: accepted True, places found 5 of 5, bands 1.0
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19585  <->  second 1039.43
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.97
+TO BOOK  second   20.00: sentence 50, which begins at second 19.82, fit 0.429, 1 voice minute(s)   (made as sentence 50)
+TO BOOK  second  205.00: sentence 177, which begins at second 204.68, fit 0.350, 1 voice minute(s)   (made as sentence 177)
+TO BOOK  second  600.00: sentence 449, which begins at second 599.28, fit 0.346, 1 voice minute(s)   (made as sentence 449)
+TO BOOK  second 1000.00: sentence 724, which begins at second 998.42, fit 0.361, 1 voice minute(s)   (made as sentence 724)
+TO BOOK  second 1400.00: sentence 1000, which begins at second 1399.72, fit 0.301, 1 voice minute(s)   (made as sentence 1000)
+TO BOOK  second 1800.00: sentence 1279, which begins at second 1799.76, fit 0.395, 1 voice minute(s)   (made as sentence 1279)
+TO BOOK  second 2089.20: sentence 1471, which begins at second 2088.40, fit 0.360, 1 voice minute(s)   (made as sentence 1471)
+TO SOUND sentence   10: not found   (made at nowhere: not read)
+TO SOUND sentence  100: begins at second 93.96, fit 0.335   (made at 94.00)
+TO SOUND sentence  500: begins at second 672.05, fit 0.407   (made at 672.08)
+TO SOUND sentence  900: begins at second 1251.28, fit 0.343   (made at 1251.30)
+TO SOUND sentence 1300: begins at second 1831.53, fit 0.311   (made at 1831.55)
+TO SOUND sentence 1499: not found   (made at 2127.87)
+THE WRONG BOOK: to book at second 1000.00: not found; to sound, sentence 500: not found
+spent: the voice 1069.6 s, the sound 6210.0 s decoded
+THE SECTIONS: the places at sentences 818, 391, 1070, 150, 1353; PAIRING: accepted True, places found 5 of 5, bands 1.0
+   character 3930  <->  second 166.83
+   character 10193  <->  second 516.06
+   character 21281  <->  second 1133.98
+   character 27859  <->  second 1500.60
+   character 35231  <->  second 1911.96
+THE MINUTE: the book, a voice taking 61.0 made seconds a sentence: out of time, places found 0 of 5, bands 1.0; kept: no place, bands 1.0, 0 of the first place's looks finished; at made second 61.0
+THE MINUTE: the book, a voice taking 0.5 made seconds a sentence: accepted at the minute, places found 3 of 5, bands 1.0; at made second 60.0
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19585  <->  second 1039.43
+THE MINUTE: THE WRONG BOOK, a voice taking 0.5 made seconds a sentence: out of time, places found 0 of 5, bands 1.0; kept: no place, bands 1.0, 8 of the first place's looks finished; at made second 60.0
+THE NEXT TRY: the book, a voice taking 0.75 made seconds a sentence: out of time, places found 2 of 5, bands 1.0; kept: character 3930 <-> second 166.83, character 11749 <-> second 602.70, bands 1.0, 1 of the first place's looks finished; at made second 60.0
+   tried again from what it kept, with no clock: accepted, places found 5 of 5, bands 1.0; the places and band number of the first PAIRING: True
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19585  <->  second 1039.43
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.97
+THE SHORT BOOK: 15594 characters, 816.80 s, the places at sentences 357, 181, 357, 77, 522; PAIRING: accepted, places found 4 of 5, bands 1.0
+   out of order, not kept: the place at 70%, character 9332 <-> second 468.13
+   out of order, not kept: the place at 70%, character 9332 <-> second 468.13
+   character 2009  <->  second 59.81
+   character 4699  <->  second 209.61
+   character 9332  <->  second 468.13
+   character 13580  <->  second 704.57
+THE SHORT BOOK, a voice taking 0.75 made seconds a sentence: out of time, places found 2 of 5, bands 1.0; kept: character 2009 <-> second 59.81, character 4699 <-> second 209.61, bands 1.0, 1 of the first place's looks finished; at made second 60.0
+   tried again from what it kept, with no clock: accepted, places found 4 of 5, bands 1.0; the places of the PAIRING above: True
+THE CHAPTERS: 12 sections against 13 marks: trusted True, 9 runs, laid 1.887, the best rival pace 1.196, pace 0.077390
+   character 500: second 75.94 by chapters, 40.27 by the share of the whole
+   character 7900: second 607.85 by chapters, 636.20 by the share of the whole
+   character 51900: second 3880.50 by chapters, 4179.62 by the share of the whole
+   character 124900: second 9388.41 by chapters, 10058.47 by the share of the whole
+   character 200000: second 15064.48 by chapters, 16106.43 by the share of the whole
+   character 215000: second 16220.30 by chapters, 17314.41 by the share of the whole
+THE CHAPTERS: the same sections against 15 files of 20 minutes: trusted False, 4 runs, laid 0.670, the best rival pace 0.670, pace 0.095375
+THE AIM: no place known: character 7900 at second 607.85, character 124900 at second 9388.41, character 200000 at second 15064.48; looked for 900 s each side
+   character 51900 known at second 3990.00: character 7900 at second 717.35, character 124900 at second 9497.91, character 200000 at second 15173.98; looked for 180 s each side
+   and character 175000 at second 13080.00: character 7900 at second 717.35, character 124900 at second 9395.34, character 200000 at second 15001.01; looked for 180 s each side
+   and character 100000 at second 7000.00, more than a narrow look from the aim: character 7900 at second 717.35, character 124900 at second 9029.82, character 200000 at second 15001.01; looked for 203 s each side
+THE CHAPTERS: the made book, 6 sections against 6 marks: trusted False, 6 runs, laid 2.000, the best rival pace 1.692, pace 0.054414; PAIRING: aimed False, accepted, places found 5 of 5, bands 1.0; the places of THE SECTIONS: True
+THE AIM IN A PAIRING: the made book, 3 sections against 3 marks: trusted True, 3 runs, laid 2.000, the best rival pace 0.848, pace 0.054414; PAIRING: aimed True, accepted, places found 5 of 5, bands 1.0
+   its looks: sentence 752 round second 1039.51 (180 s each side), sentence 480 round second 641.86 (180 s each side), sentence 1077 round second 1511.92 (180 s each side), sentence 150 round second 199.14 (180 s each side), sentence 1353 round second 1911.76 (180 s each side)
+   character 3930  <->  second 166.82
+   character 12451  <->  second 641.64
+   character 19585  <->  second 1039.43
+   character 28062  <->  second 1511.98
+   character 35231  <->  second 1911.96
+   given no marks: aimed False, accepted, places found 5 of 5, bands 1.0; its looks: sentence 150 round second 213.85 (180 s each side), sentence 480 round second 630.48 (180 s each side), sentence 752 round second 1039.17 (180 s each side), sentence 1077 round second 1511.94 (180 s each side), sentence 1353 round second 1911.59 (180 s each side); the places of the aimed pairing, within 0.1 s: True
+THE AIM IN A PAIRING, a voice taking 0.75 made seconds a sentence: aimed True, out of time, places found 2 of 5, bands 1.0; kept: character 12451 <-> second 641.64, character 19585 <-> second 1039.43, bands 1.0, 1 of the first place's looks finished; at made second 60.0
+   tried again from what it kept, given the marks again, with no clock: aimed True, accepted, places found 5 of 5, bands 1.0; its looks: sentence 1077 round second 1511.92 (180 s each side), sentence 150 round second 199.14 (180 s each side), sentence 1353 round second 1911.76 (180 s each side); the places of the aimed pairing, within 0.1 s: True
+THE THIRD PLACE: the book: told 1 time(s), with 3 places known: bands 1.0, character 3930 <-> second 166.83, character 11749 <-> second 602.70, character 19585 <-> second 1039.43; the voice 183.2 s, the sound 1170.0 s decoded
+   at its end: accepted, places found 5 of 5, bands 1.0; the voice 308.5 s, the sound 1950.0 s decoded; the places and band number of the first PAIRING: True
+THE THIRD PLACE: in THE MINUTE, the book, a voice taking 61.0 made seconds a sentence: told 0 time(s)
+THE THIRD PLACE: in THE MINUTE, the book, a voice taking 0.5 made seconds a sentence: told 1 time(s), at made second 56.0, with bands 1.0, character 3930 <-> second 166.83, character 11749 <-> second 602.70, character 19585 <-> second 1039.43; the places it ended with: True
+THE THIRD PLACE: in THE MINUTE, THE WRONG BOOK, a voice taking 0.5 made seconds a sentence: told 0 time(s)
+THE THIRD PLACE: in THE NEXT TRY, the try stopped at its minute: told 0 time(s); the try after it: told 1 time(s), with bands 1.0, character 3930 <-> second 166.83, character 11749 <-> second 602.70, character 19585 <-> second 1039.43
+THE ANCHOR: the places on sentences 10%: 150, 30%: 451, 50%: 759, 70%: 1052, 90%: 1353; PAIRING: accepted, places found 5 of 5, bands 1.0
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19761  <->  second 1049.31
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.96
+THE LAST BAND NUMBER: 1.2 tried first: accepted, places found 5 of 5, bands 1.0; the places and band number of the first PAIRING: True
+   a voice taking 0.75 made seconds a sentence: out of time, places found 2 of 5, bands 1.0; kept: character 3930 <-> second 166.83, character 11749 <-> second 602.70, bands 1.0, 2 of the first place's looks finished; at made second 60.0
+   tried again from what it kept, with no clock: accepted, places found 5 of 5, bands 1.0; the places and band number of the first PAIRING: True
+   given a try's keeping of no place, by 1.2 with two looks finished: accepted, places found 5 of 5, bands 1.0; its first look: sentence 150 round second 213.85 (180 s each side), bands 1.1
+THE MIRROR: the book, sentence 900, 3 windows under the bar: begins at second 1251.28, read from a window of fit 0.334, 2 agreeing
+THE MIRROR: THE WRONG BOOK, sentence 900, 0 windows under the bar: nothing
+THE THIRD PLACE AT THE ONE MORE TRY: from two places kept with bands 1.3: accepted, places found 5 of 5, bands 1.0; told 1 time(s): bands 1.0, character 11749 <-> second 602.73, character 19585 <-> second 1039.46, character 27409 <-> second 1475.51
+THE VOICES: a voice pitched 8% higher, the book's voice the other: kept voice 1, best fits 0.465, 0.385; accepted, places found 5 of 5, bands 1.0
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19585  <->  second 1039.43
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.97
+THE VOICES: the book's voice, the pitched one the other: kept voice 0, best fits 0.385, 0.465; accepted, places found 5 of 5, bands 1.0
+   character 3930  <->  second 166.83
+   character 11749  <->  second 602.70
+   character 19585  <->  second 1039.43
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.97
+THE FRONT MATTER: six files: 1540; a title page that is a chapter: 0; two files, both front matter: 100
+   no place: pace 0.054602; character 1000 at second 0.00, 20000 at 1007.96; second 0 at character 1540.0, 1000 at 19854.3
+   one place, character 20000 at second 1100: pace 0.054602; character 10000 at second 553.98; second 500 at character 9011.4
+   two places: as with no front matter: True
+THE FRONT MATTER IN A PAIRING: the first 40 sentences (1036 characters) as front matter: accepted, places found 5 of 5, bands 1.0; its looks: sentence 150 round second 161.76 (180 s each side), sentence 451 round second 603.85 (180 s each side), sentence 752 round second 1039.54 (180 s each side), sentence 1052 round second 1475.56 (180 s each side), sentence 1353 round second 1911.52 (180 s each side); the places of the first PAIRING, within 0.1 s: True
+   character 3930  <->  second 166.82
+   character 11749  <->  second 602.71
+   character 19585  <->  second 1039.44
+   character 27409  <->  second 1475.52
+   character 35231  <->  second 1911.96
+THE MAP: accepted, places found 5 of 5, bands 1.0; the map learned: its diagonal 0.9285 1.0198 1.0085 1.0119 1.0048 1.0040 0.9951 1.0046 0.9968; all its numbers summed 9.0729
+   character 3930  <->  second 166.83; the fit there through the map 0.375
+   character 11749  <->  second 602.70; the fit there through the map 0.345
+   character 19585  <->  second 1039.43; the fit there through the map 0.337
+   character 27409  <->  second 1475.52; the fit there through the map 0.365
+   character 35231  <->  second 1911.97; the fit there through the map 0.385
+THE MAP, THE WRONG BOOK: refused, places found 0 of 5, bands 1.0; a map learned: False
+THE MAP, A JUMP given the map: sentence 900 begins at second 1251.28, fit 0.335   (made at 1251.30)

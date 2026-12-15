@@ -1,0 +1,4 @@
+the reading: 843840 samples, 2635 frames; the window: 295834 samples, 922 frames
+fit 0.232; the window's first, middle and last frame lie at frames 777, 1307, 1836 of the reading
+the reading's frame 60 (before each stretch is normalized): 18.753 6.489 -30.301 0.824 -6.175 -19.850 1.480 9.228 16.487
+THE OTHER WINDOW: fit 2.721

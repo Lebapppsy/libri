@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Libri's icon, the old app's artwork: the bookmark with its face on white. The monochrome layer is the same bookmark
+     in one color, for a phone that themes its icons. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <foreground android:drawable="@mipmap/icon_foreground" />
+    <background android:drawable="@android:color/white" />
+    <monochrome android:drawable="@drawable/icon_monochrome" />
+</adaptive-icon>

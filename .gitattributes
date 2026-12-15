@@ -1,0 +1,10 @@
+# Line endings: LF in the repository and on every checkout, so tools/kc.sh and gradlew run in a shell on any system;
+# the Windows scripts keep CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.jar binary

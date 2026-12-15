@@ -1,0 +1,27 @@
+name: Something is wrong
+description: Libri did something it should not, or did not do what it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, and what Libri did.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: In Libri, About › Report a problem › Copy report, then paste it here. It holds no book's title, file name or words.
+  - type: input
+    id: type
+    attributes:
+      label: The file's type
+      description: EPUB, FB2, MOBI, PDF, a comic, an audiobook's format. Please do not attach the file itself.

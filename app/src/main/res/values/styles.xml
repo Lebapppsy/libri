@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only resources in the app: the launch theme (so the first frame is the page color, not
+     white) and the icon. Every string and every layout is Kotlin. -->
+<resources>
+    <style name="Launch" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Libri draws its own night: the system's dark theme for apps must not recolor it (ink/InkLayer.kt neverDarkened). -->
+        <item name="android:forceDarkAllowed">false</item>
+        <!-- And it says it is not a light theme, the other sign the system reads (Android 16's "expanded" dark theme may
+             recolor light-themed apps that opt out): a dark red text by night came back white on a phone that did. -->
+        <item name="android:isLightTheme">false</item>
+        <!-- The opening screen's Libri, square at the top as in the app (the icon's artwork is rounded there). -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_libri</item>
+    </style>
+</resources>

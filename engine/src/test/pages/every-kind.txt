@@ -1,0 +1,19 @@
+19.2: [serif|700|false@18 24] 0:"One"
+48.8: [serif|400|false 16] 16:"The" 44:"first" 88:"words" 132:"of"
+68.8: [serif|400|false 16] 0:"the" 28:"text," 72:"set" 100:"to" 120:"wrap"
+88.8: [serif|400|false 16] 0:"at" 20:"the" 48:"edge."
+108.8: [serif|400|false 16] 16:"A" 28:"second" 80:"one," 116:"with"
+128.8: [serif|400|false 16] 0:"x" [serif|400|false@10 13.3] 8:"2"^-5.6 [serif|400|false 16] 18.7:"and" 46.7:"under" 90.7:"and" 118.7:"gone."
+169.8: [serif|400|false 16] 48:"Centered"
+rule: 46.7,130.7 to 86.7,131.7
+rule: 118.7,123.5 to 150.7,124.5
+rule: 0,144 to 160,145
+----
+58.8: [serif|400|false 16] 28:"•" 40:"first"
+74.8: [serif|400|false 16] 28:"•" 40:"second"
+108.8: [serif|400|false 16] 16:"A" 28:"last" 64:"paragraph"
+128.8: [serif|400|false 16] 0:"long" 36:"enough" 88:"to" 108:"run"
+148.8: [serif|400|false 16] 0:"onto" 36:"the" 64:"next" 100:"page" 136:"of"
+168.8: [serif|400|false 16] 0:"the" 28:"two," 64:"or" 84:"so" 104:"it" 124:"is"
+188.8: [serif|400|false 16] 0:"hoped" 44:"here."
+picture 26: 60,0 to 100,30

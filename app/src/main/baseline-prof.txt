@@ -1,0 +1,2 @@
+Llibri/**;
+HSPLlibri/**->**(**)**

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's monochrome layer, for the phone's themed icons: the foreground's bookmark in one color, drawn in
+     the same place (the 512-unit drawing in the middle 72 of the icon's 108). The system tints what is opaque, so the
+     face is cut out of the ribbon (even-odd: the eyes and the smile's outline) rather than painted white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18" android:scaleX="0.140625" android:scaleY="0.140625">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M150,-168 L362,-168 L362,392 L256,322 L150,392 Z
+                M198,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z
+                M282,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z
+                M238.42,217.95 Q256,237.13 273.58,217.95 A6,6 0 0,1 282.42,226.05 Q256,254.88 229.58,226.05 A6,6 0 0,1 238.42,217.95 Z" />
+        <path
+            android:strokeColor="#FF000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M156,250 Q104,236 96,190" />
+        <path
+            android:strokeColor="#FF000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M356,250 Q408,264 420,310" />
+    </group>
+</vector>

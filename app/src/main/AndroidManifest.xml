@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INTERNET is for two things the reader asks for: a word looked up in Dexonline or Wiktionary, and
+     translation, whose languages ML Kit fetches from Google (ML Kit also reaches Google on its own while it is
+     used: see below). Nothing else of Libri's uses the network.
+     FOREGROUND_SERVICE is for the audiobook player only. Its notification is the media session's, which Android
+     shows without the notification permission, and Libri posts no other: POST_NOTIFICATIONS is not asked for. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- The phone's translator app, for "Open in translator" (NB6): from Android 11 an app sees only what it names here.
+         The phone's text-to-speech engines, for reading and listening at one place: Google's engine is seen without this,
+         but a phone's own maker's engine may not be. Seeing an engine sends nothing anywhere; only offline voices are used. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TRANSLATE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- No backup: nothing of Libri's goes to Android's backup, so no rules for one are needed (DataExtractionRules). -->
+    <application
+        android:name="libri.app.shell.App"
+        android:label="${appLabel}"
+        android:icon="@mipmap/icon"
+        android:theme="@style/Launch"
+        android:allowBackup="false"
+        tools:ignore="DataExtractionRules"
+        android:supportsRtl="false"
+        android:enableOnBackInvokedCallback="true"
+        android:largeHeap="true">
+        <!-- The large heap: an audiobook Android's own extractor cannot read is read through Media3's, which keeps every
+             frame's offset, size, time and flags in memory; for a 25-hour book some 125 MB, beside what matching holds,
+             more than a 192 MB heap takes. -->
+        <!-- Not mirrored for right-to-left phones until the kit mirrors itself: claimed, it put the selection keys and the
+             footnote card far from their words and the drawer on the wrong side (B35). Books in right-to-left scripts are
+             set by the engine as they are. -->
+
+        <!-- The system WebView sends its own reports unless told not to: told not to, should anything ever make one (the
+             app itself makes none), as nothing leaves the phone unasked (rule 4). -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
+        <!-- ML Kit's usage reports through Google's datatransport: taken out. Without the backend discovery service the
+             transport finds no way to send and drops each report before it is stored; translation does not need them.
+             This does not make ML Kit silent. Its translator still reaches Google by itself, with no words in it: it
+             registers an installation id with Firebase Installations and fetches its per-language "rapid response" files
+             from Firebase Remote Config (with the app's package name and certificate), and hands timings and errors to Google Play services'
+             telemetry. About › Privacy says so ("tells Google how it is used, never the words"). -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
+        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />
+
+        <activity
+            android:name="libri.app.shell.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection|navigation|touchscreen|colorMode|grammaticalGender"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- "Open with Libri" for the kinds of book it reads. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/x-fictionbook" />
+                <data android:mimeType="application/x-zip-compressed-fb2" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
+                <data android:mimeType="application/x-cbz" />
+            </intent-filter>
+            <!-- "Open with Libri" for a book the sending app names only as a file or a zip (EI8: many file managers on
+                 e-readers do), told by its name's ending; any other such file is not claimed. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:pathSuffix=".epub" />
+                <data android:pathSuffix=".fb2" />
+                <data android:pathSuffix=".fbz" />
+                <data android:pathSuffix=".fb2.zip" />
+                <data android:pathSuffix=".mobi" />
+                <data android:pathSuffix=".azw" />
+                <data android:pathSuffix=".cbz" />
+                <data android:pathSuffix=".pdf" />
+            </intent-filter>
+        </activity>
+
+        <!-- The audiobook player, a MediaSessionService that the system's media controls, the lock screen and a headset's
+             buttons reach, in the foreground while it plays. Exported, as such a service must be for them to reach it;
+             Media3 checks who may control it (ExportedService). -->
+        <service
+            android:name="libri.app.audio.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
+        <!-- A headset's or the system's play after Libri was closed: Media3's receiver starts the player again, which
+             plays on the audiobook last played where it was left (PlaybackService.onPlaybackResumption). -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a share picture or a backup to another app. Our own; replaces AndroidX FileProvider. -->
+        <provider
+            android:name="libri.app.platform.ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

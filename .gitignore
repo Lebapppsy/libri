@@ -1,0 +1,32 @@
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*-mapping.txt
+# The release key: never in the repo (docs/RELEASING.md).
+keystore.properties
+*.jks
+*.keystore
+# Never in the repo: books, audiobooks, dictionaries.
+*.epub
+*.fb2
+*.fbz
+*.mobi
+*.azw
+*.azw3
+*.cbz
+*.cbr
+*.pdf
+*.m4b
+*.m4a
+*.mp3
+*.aac
+*.ogg
+*.oga
+*.opus
+*.flac
+*.wav
+*.pcm
+# The Kotlin compiler's cache (tools/kc.sh writes into build/kc).
+.kotlin/
