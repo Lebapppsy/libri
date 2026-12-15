@@ -6,8 +6,7 @@
 
   <h1>Libri</h1>
 
-  <p><strong>Read & Listen</strong><br>
-  Books & Audiobooks</p>
+  <p><strong>Read & Listen</strong></p>
 
   <img src="readme/hero.png" alt="Libri: the shelf, a page of Moby-Dick, and the Moby Dick audiobook playing" width="100%">
 
