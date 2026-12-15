@@ -1,0 +1,92 @@
+name: Release
+
+# Builds Libri, signs it with the project's key and publishes the release, when a tag v<n> is pushed (or for a tag
+# named by hand from the Actions tab). The tag's releaseNumber must be n; the notes are docs/releases/<n>.md on the
+# default branch. The key comes from three secrets: LIBRI_KEYSTORE (the key file in base64), LIBRI_KEY_ALIAS and
+# LIBRI_KEY_PASSWORD. The APK is checked against the key's certificate before anything is published.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to build and release, such as v100
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      CERT: d45376e3665c0d234ef49dba87895fa320f2d528f574ad183a88b9556b93b2c0
+    steps:
+      - name: The tag's code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: The notes, from the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: default-branch
+          sparse-checkout: docs/releases
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: The release number matches the tag, and it has notes
+        run: |
+          n=$(sed -n 's/^val releaseNumber = \([0-9][0-9]*\)$/\1/p' app/build.gradle.kts)
+          if [ "v$n" != "$TAG" ]; then echo "::error::releaseNumber is $n, the tag is $TAG"; exit 1; fi
+          if [ ! -f "default-branch/docs/releases/$n.md" ]; then echo "::error::No docs/releases/$n.md on the default branch"; exit 1; fi
+          echo "N=$n" >> "$GITHUB_ENV"
+
+      - name: The key
+        env:
+          KEYSTORE: ${{ secrets.LIBRI_KEYSTORE }}
+          KEY_ALIAS: ${{ secrets.LIBRI_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LIBRI_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::The secrets LIBRI_KEYSTORE, LIBRI_KEY_ALIAS and LIBRI_KEY_PASSWORD are needed"; exit 1
+          fi
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/libri.jks"
+          # A properties file: a backslash in a value is written doubled.
+          esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
+          { echo "storeFile=$RUNNER_TEMP/libri.jks"; echo "keyAlias=$(esc "$KEY_ALIAS")"; echo "password=$(esc "$KEY_PASSWORD")"; } > keystore.properties
+
+      - name: Build
+        run: ./gradlew :app:assembleRelease
+
+      - name: Signed with the project's key
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          apk=app/build/outputs/apk/release/app-release.apk
+          if ! "$tools/apksigner" verify --print-certs "$apk" | grep -qi "SHA-256 digest: $CERT"; then
+            echo "::error::The APK is not signed with the project's key"; exit 1
+          fi
+          cp "$apk" "Libri-$N.apk"
+          cp app/build/outputs/mapping/release/mapping.txt "Libri-$N-mapping.txt"
+          sha256sum "Libri-$N.apk"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" "Libri-$N.apk" --title "Libri $N" --notes-file "default-branch/docs/releases/$N.md" --verify-tag
+
+      - name: The mapping, for reading crash logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Libri-${{ env.N }}-mapping
+          path: Libri-${{ env.N }}-mapping.txt
+          retention-days: 90
+
+      - name: Forget the key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/libri.jks"

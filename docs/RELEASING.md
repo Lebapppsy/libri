@@ -22,6 +22,16 @@ key and need neither file.
 The key's certificate, SHA-256:
 `D4:53:76:E3:66:5C:0D:23:4E:F4:9D:BA:87:89:5F:A3:20:F2:D5:28:F5:74:AD:18:3A:88:B9:55:6B:93:B2:C0`
 
+## On GitHub, by itself
+
+`.github/workflows/release.yml` does the steps below on GitHub when a tag `v<n>` is pushed: it builds the release,
+checks its signature against the certificate above, and publishes it with `Libri-<n>.apk` attached and the notes of
+`docs/releases/<n>.md` (from the default branch); the mapping is kept with the run, 90 days. It needs three secrets
+in the repository (Settings › Secrets and variables › Actions): `LIBRI_KEYSTORE`, the key file in base64,
+`LIBRI_KEY_ALIAS` and `LIBRI_KEY_PASSWORD`. So a release is: set `releaseNumber`, write `docs/releases/<n>.md`,
+commit, push, then push the tag. A tag pushed before its notes can be released from the Actions tab (Release, Run
+workflow, the tag's name).
+
 ## Steps
 
 From `native/`, on a clean working tree:
