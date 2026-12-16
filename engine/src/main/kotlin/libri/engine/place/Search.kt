@@ -48,6 +48,8 @@ class Search(private val book: TextBook, private val entries: List<ContentsEntry
         contents = entries ?: book.contents()
         var total = 0
         for (c in 0 until book.chapterCount) {
+            // A scanned page not recognized yet is not recognized for a search.
+            if (!book.chapterReady(c)) continue
             val hits = ArrayList<SearchHit>()
             try {
                 val dom = book.chapterTree(c, names)

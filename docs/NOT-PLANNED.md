@@ -10,7 +10,9 @@ page. A decision can change, but only by its author, and then here first.
 - WOFF2 fonts inside books are not read (2026-11-28).
 - RAR archives and CB7 are not read; a CBR that is really a ZIP is (2026-11-27, 2026-12-11).
 - Manga EPUBs are not shown as comics, for now (2026-11-28).
-- No PDF engine of Libri's own: PDFs are drawn by Android's (2026-11-28).
+- No PDF engine of Libri's own for drawing: a PDF's pages are drawn by Android's (2026-11-28). Its text is read by
+  Libri's own code, to reflow it (`REFLOW.md`, 2026-12-16).
+- A reflowed PDF's tables are pictures: their cells are not typeset (2026-12-16).
 - No dictionary files (StarDict and the like): a word is looked up in Wiktionary or Dexonline (2026-11-28).
 
 ## Reading

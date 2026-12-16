@@ -35,6 +35,7 @@ import libri.app.screens.stats.StatsCovers
 import libri.app.screens.stats.StatsPage
 import libri.app.screens.stats.rateAll
 import libri.app.screens.stats.showUndoBar
+import libri.app.shared.PdfMode
 import libri.app.shell.CrashLog
 import libri.app.shell.MainActivity
 import libri.app.shell.Screen
@@ -718,7 +719,7 @@ class LibraryScreen : Screen() {
     }
 
     /** Pages of pictures (a comic, a PDF) have their own screen; every other book is read as text. */
-    private fun paged(book: BookRecord) = book.format == "cbz" || book.format == "pdf"
+    private fun paged(book: BookRecord) = book.format == "cbz" || (book.format == "pdf" && !PdfMode.reflows(host, book.id))
 
     fun open(audiobook: AudiobookRecord) {
         leaveSearch()

@@ -199,6 +199,9 @@ object Strings {
         const val PREVIOUS_SECTION = "Previous section"
         const val NEXT_SECTION = "Next section"
         const val GO_TO_PAGE = "Go to page"
+        /** A PDF's two views, in each one's menu: its text flowing to the screen, or its own pages. */
+        const val PDF_REFLOW = "Reflow the text"
+        const val PDF_PAGES = "Show the PDF's pages"
         const val GO = "Go"
         const val DELETE = "Delete"
         const val FONT = "Font"
@@ -569,6 +572,8 @@ object Strings {
         fun found(n: Int): String = if (n == 1) "1 result" else "$n results"
         fun capped(limit: Int): String = "$limit or more results. Add a word to narrow it."
         fun searching(n: Int): String = "Searching… ${found(n)}"
+        /** A scanned PDF is searched only where it has been read: said under the count. */
+        fun inRead(count: String): String = "$count in the pages read so far"
     }
 
     /** A footnote in its card. */
@@ -942,6 +947,8 @@ object Strings {
         const val PRIVACY_WORDS_TEXT = "Only that word is sent. Settings › Dictionary turns it off."
         const val PRIVACY_TRANSLATE = "Translating"
         const val PRIVACY_TRANSLATE_TEXT = "On your phone. Google’s ML Kit fetches each language once and sends no words."
+        const val PRIVACY_SCANS = "Scanned PDFs"
+        const val PRIVACY_SCANS_TEXT = "Read on your phone, with Google's ML Kit. Nothing is sent."
         const val PRIVACY_LISTEN = "Read and listen"
         const val PRIVACY_LISTEN_TEXT = "Matched on your phone. Nothing is sent."
         const val PRIVACY_FILES = "Sharing"

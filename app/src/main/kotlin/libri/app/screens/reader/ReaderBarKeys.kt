@@ -13,6 +13,7 @@ import libri.core.reader.isNightHalf
 import libri.core.reader.withHalf
 import libri.core.sync.PAIRED_FORMATS
 import libri.core.sync.Pairing
+import libri.engine.reflow.ReflowBook
 
 /** What the bar keys do for a book of text. */
 internal class ReaderBarKeys(private val screen: ReaderScreen) : ReaderBars.Actions {
@@ -56,6 +57,8 @@ internal class ReaderBarKeys(private val screen: ReaderScreen) : ReaderBars.Acti
         BookMenu.show(screen.host, anchor, screen.book.id, flush = { screen.leave() }, passedOver = { screen.reader?.passedOver ?: 0 }, last = last) { menu ->
             menu.item(Strings.Reader.SEARCH_IN_BOOK, Icon.Search) { screen.host.sheets.show(SearchSheet(screen)) }
             menu.item(Strings.Reader.GO_TO_PAGE, Icon.Turning) { pageNumber() }
+            // A reflowed PDF: its own pages, opened at the one these words are on.
+            if (screen.text is ReflowBook) menu.item(Strings.Reader.PDF_PAGES, Icon.Image) { screen.toPdfPages() }
             if (screen.visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) {
                 (screen.host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(screen.book.file.uri)
             }

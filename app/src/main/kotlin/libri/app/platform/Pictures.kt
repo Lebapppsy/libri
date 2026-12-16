@@ -145,6 +145,53 @@ class Pictures(private val threads: Threads, private val covers: File) {
         }
     }
 
+    /**
+     * As [want], for a book whose pictures are drawn, not decoded (a reflowed PDF's parts of its pages): `path` runs on the
+     * reading thread and names the picture, `drawer` draws it on the pictures' thread at the very size the page shows it.
+     * No file is made of the picture and read back, which is most of what such a picture would cost. Main thread.
+     */
+    fun wantDrawn(chapter: Int, node: Int, width: Int, height: Int, path: () -> String?, drawer: PictureDrawer, done: () -> Unit) {
+        val k = key(chapter, node)
+        if (bookPictures.get(k) != null || !asked.add(k)) return
+        val run = bookRun
+        threads.reading {
+            val name = try { path() } catch (e: Exception) { null }
+            if (name == null) { threads.main { if (run == bookRun) asked.remove(k) }; return@reading }
+            threads.pictures {
+                val drawn = try { drawer.draw(name, width, height) } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                val sample = drawn?.let { sampleOf(it) }
+                val kind = sample?.let { pictureKind(it) } ?: PictureKind.PHOTO
+                val night = sample?.let { nightPicture(it) } ?: NightPicture.DIM
+                // On the graphics chip, as a decoded picture is: drawn each frame without being sent there again.
+                val bitmap = drawn?.let { soft ->
+                    val hard = try { soft.copy(Bitmap.Config.HARDWARE, false) } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                    if (hard != null) { soft.recycle(); hard } else soft
+                }
+                threads.main {
+                    if (run != bookRun) { bitmap?.recycle(); return@main }
+                    asked.remove(k)
+                    if (bitmap != null) { kinds[k] = kind; nightKinds[k] = night; bookPictures.put(k, bitmap); done() }
+                }
+            }
+        }
+    }
+
+    /** A small sample of a drawn picture's pixels, rows and columns skipped as [sampleOf] a file's are. */
+    private fun sampleOf(bitmap: Bitmap): IntArray {
+        val w = bitmap.width
+        val h = bitmap.height
+        val step = max(1, minOf(max(w, h) / KIND_SAMPLE, minOf(w, h) / 16))
+        val sw = max(1, w / step)
+        val sh = max(1, h / step)
+        val row = IntArray(w)
+        val out = IntArray(sw * sh)
+        for (y in 0 until sh) {
+            bitmap.getPixels(row, 0, w, 0, minOf(h - 1, y * step), w, 1)
+            for (x in 0 until sw) out[y * sw + x] = row[minOf(w - 1, x * step)]
+        }
+        return out
+    }
+
     /** Lets go of the open book's decoded pictures, the phone short of memory; they are decoded again as asked. Main thread. */
     fun trim() = bookPictures.evictAll()
 
@@ -317,4 +364,9 @@ class Pictures(private val threads: Threads, private val covers: File) {
         /** About how many px across a picture is sampled at to tell its kind. */
         private const val KIND_SAMPLE = 128
     }
+}
+
+/** Draws a book's pictures that are not files (a reflowed PDF's parts of its pages) at the size asked; null for a path that is none of its own. */
+fun interface PictureDrawer {
+    fun draw(path: String, width: Int, height: Int): Bitmap?
 }

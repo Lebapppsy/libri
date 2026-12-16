@@ -67,6 +67,36 @@ interface TextBook {
 
     /** Whether a chapter is HTML rather than XHTML: it is read as tag soup. */
     fun chapterIsHtml(index: Int): Boolean = false
+
+    /**
+     * A picture's size in pixels without its file, when the book knows it so (a reflowed PDF's pictures are parts of its
+     * pages, drawn only when a page shows them): written into `into`, true. False for a book whose pictures are files:
+     * the size is then read from the file's first bytes.
+     */
+    fun pictureSize(path: String, into: IntArray): Boolean = false
+
+    /**
+     * How many pages the book numbers itself, when it does (a reflowed PDF: the PDF's own pages); 0 for a book whose
+     * pages are counted by laying it out. A book that numbers its own pages gets no page index: nothing of it is laid out
+     * before the reader comes to it.
+     */
+    val ownPages: Int get() = 0
+
+    /** For a book with [ownPages]: the page (from 0) that node `node` of chapter `chapter` is on; `dom` is the chapter's tree. */
+    fun ownPageOf(chapter: Int, dom: Dom?, node: Int): Int = -1
+
+    /** For a book with [ownPages]: the chapter page `page` starts in. */
+    fun ownPageChapter(page: Int): Int = -1
+
+    /** For a book with [ownPages]: the id of the element page `page` starts at, in its chapter. */
+    fun ownPageAnchor(page: Int): String? = null
+
+    /**
+     * Whether chapter `index` can be read now without long work. A scanned page not yet recognized cannot: what goes
+     * through a whole book unasked (a search, the list of pictures) passes over it, and only the reader coming to it
+     * has it made.
+     */
+    fun chapterReady(index: Int): Boolean = true
 }
 
 /** A chapter's tree, as XHTML or else HTML: every reader of a chapter's tree comes here, so all count the same nodes. */

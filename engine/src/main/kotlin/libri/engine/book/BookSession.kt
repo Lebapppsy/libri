@@ -142,12 +142,16 @@ class BookSession(
 
     /** The file of picture `node` of chapter `chapter`, or null. Reading thread only. */
     fun pictureBytes(chapter: Int, node: Int): ByteArray? {
-        val path = picturePaths[(chapter.toLong() shl 32) or node.toLong()] ?: run {
-            val dom = tree(chapter)
-            if (node <= 0 || node >= dom.size || !dom.isElement(node)) return null
-            pathOf(dom, node, book.chapterPath(chapter)) ?: return null
-        }
+        val path = picturePath(chapter, node) ?: return null
         return book.resource(path)
+    }
+
+    /** The path inside the book of picture `node` of chapter `chapter`, or null. Reading thread only. */
+    fun picturePath(chapter: Int, node: Int): String? {
+        picturePaths[(chapter.toLong() shl 32) or node.toLong()]?.let { return it }
+        val dom = tree(chapter)
+        if (node <= 0 || node >= dom.size || !dom.isElement(node)) return null
+        return pathOf(dom, node, book.chapterPath(chapter))
     }
 
     /** A picture element's file, resolved against its chapter's path, or null when it names none. */
@@ -219,6 +223,8 @@ class BookSession(
             val path = pathOf(dom, node, chapterPath) ?: return false
             picturePaths[(chapter.toLong() shl 32) or node.toLong()] = path
             val packed = pictureSizes.getOrPut(path) {
+                // The book's own word for it first: no file is read (or made) for a size the book knows.
+                if (book.pictureSize(path, into)) return@getOrPut (into[0].toLong() shl 32) or into[1].toLong()
                 val bytes = book.resource(path)
                 if (bytes != null && PictureProbe.size(bytes, into)) (into[0].toLong() shl 32) or into[1].toLong() else -1L
             }

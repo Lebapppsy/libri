@@ -23,6 +23,7 @@ import libri.app.kit.lineHeightEm
 import libri.app.shell.Sheet
 import libri.engine.book.Reader
 import libri.engine.book.SearchHit
+import libri.engine.reflow.ReflowBook
 
 /** What a search found, kept while the book is open, so the results are there again after a jump to one. */
 class SearchState {
@@ -42,6 +43,8 @@ interface SearchHost {
     fun titleOf(hit: SearchHit): String
     /** Goes to a find, its words outlined on its page. */
     fun goToFound(hit: SearchHit)
+    /** Whether only a part of the book is searched (a scanned PDF: the pages read so far); said with the count. */
+    val partial: Boolean get() = false
 }
 
 private class TextSearch(private val screen: ReaderScreen) : SearchHost {
@@ -50,6 +53,7 @@ private class TextSearch(private val screen: ReaderScreen) : SearchHost {
     override fun stopSearch() = screen.stopSearch()
     override fun titleOf(hit: SearchHit): String = screen.titleOf(hit)
     override fun goToFound(hit: SearchHit) = screen.goToFound(hit.cfi)
+    override val partial: Boolean get() = (screen.text as? ReflowBook)?.scanned == true
 }
 
 /**
@@ -148,11 +152,12 @@ class SearchSheet(private val screen: SearchHost) : Sheet() {
 
     private fun sayCount() {
         val n = state.hits.size
-        status.text = when {
+        val count = when {
             n == 0 -> Strings.Search.NONE
             state.total > n || n >= Reader.SEARCH_LIMIT -> Strings.Search.capped(Reader.SEARCH_LIMIT)
             else -> Strings.Search.found(state.total.coerceAtLeast(n))
         }
+        status.text = if (screen.partial && n < Reader.SEARCH_LIMIT) Strings.Search.inRead(count) else count
     }
 
     private fun more() {

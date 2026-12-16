@@ -21,6 +21,7 @@ import libri.app.page.PicturePages
 import libri.app.page.TileCache
 import libri.app.platform.PdfDoc
 import libri.app.screens.library.LibraryScreen
+import libri.app.shared.PdfMode
 import libri.app.shell.App
 import libri.app.shell.MainActivity
 import libri.app.shell.Screen
@@ -54,7 +55,12 @@ import libri.engine.place.Cfi
  *
  * `visiting`: a book sent from another app and read without being added.
  */
-class PagedScreen(internal val book: BookRecord, internal val visiting: Boolean = false) : Screen(), ReaderBars.Actions {
+class PagedScreen(
+    internal val book: BookRecord,
+    internal val visiting: Boolean = false,
+    /** A PDF's page to open at (coming from its reflowed text), or -1 for its saved place. */
+    internal val startPage: Int = -1,
+) : Screen(), ReaderBars.Actions {
     override val ownPaper: Boolean get() = true
     override val arrivesAtOnce: Boolean get() = true
 
@@ -457,6 +463,11 @@ class PagedScreen(internal val book: BookRecord, internal val visiting: Boolean 
     override fun more(anchor: View) {
         BookMenu.show(host, anchor, book.id, flush = { leave() }) { menu ->
             if (isPdf) menu.item(Strings.Reader.SEARCH_IN_BOOK, Icon.Search) { host.sheets.show(SearchSheet(contentsHost)) }
+            // The same PDF with its text flowing to the screen, opened at this page.
+            if (isPdf) menu.item(Strings.Reader.PDF_REFLOW, Icon.Text) {
+                PdfMode.set(host, book.id, true)
+                if (host.screens.top === this) host.screens.replace(ReaderScreen(book, visiting, startPage = shown))
+            }
             menu.item(Strings.Reader.GO_TO_PAGE, Icon.Turning) { pageNumber() }
             if (visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) { (host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(book.file.uri) }
         }

@@ -16,6 +16,7 @@ About screen shows each text in full. This page is not legal advice.
 | Media3 (the audiobook player) and what it brings: AndroidX libraries, Guava, Kotlin's coroutines (listed below) | Apache License 2.0 | Include the license text and any NOTICE file |
 | The icons: Lucide (`res/drawable/ic_*.xml`, made from `design/icons/lucide/*.svg` by `tools/lucide.py`) | ISC. Some of the icons come from Feather, which is MIT | Include both notices. They are one file, `app/src/main/assets/licenses/lucide.txt`, copied from Lucide's package, with Lucide Lab's notice after them (`design/icons/LICENSE-lucide-lab.txt`, its icon in `design/icons/lucide-lab/`) |
 | ML Kit translation | Google's ML Kit terms. It is not open source | Follow those terms; say in About that translation uses it and fetches language models from Google. An app shop that takes only open-source apps will not take a build with it |
+| ML Kit text recognition (reads a scanned PDF's pages so they can be reflowed; its Latin model ships inside the app, nothing is fetched and nothing is sent) | Google's ML Kit terms. It is not open source | Follow those terms; Privacy says scanned PDFs are read with it |
 | What ML Kit brings from Google Play services: base, basement, tasks (listed below) | Android Software Development Kit License, Google's terms. Not open source | Follow those terms |
 | What ML Kit brings that is open source: AndroidX libraries (AppCompat among them), Google's datatransport, Firebase's components and encoders, OkHttp, Okio, javax.inject (listed below) | Apache License 2.0 | Include the license text and any NOTICE file |
 | The paper tiles (`app/src/main/assets/papers/`) | MIT, as Libri's own code: made for Libri, in code (below) | Nothing |
@@ -49,8 +50,9 @@ all: `PaperPainter` draws them on the phone. All of them are Libri's own work, u
 
 ## What Media3 and ML Kit bring with them
 
-The app names five libraries (`app/build.gradle.kts`): `media3-exoplayer`, `media3-session` and `media3-inspector`
-1.11.1, ML Kit's `translate` 17.0.3 and `language-id` 17.0.6. They bring these with them (the release build's classpath
+The app names six libraries (`app/build.gradle.kts`): `media3-exoplayer`, `media3-session` and `media3-inspector`
+1.11.1, ML Kit's `translate` 17.0.3, `language-id` 17.0.6 and `text-recognition` 16.0.1 (added on 16 December 2026
+for reflow; the list below has not been made again since, and is to be before a release). They bring these with them (the release build's classpath
 on 6 December 2026). The release
 build's shrinker drops the code nothing calls, so not all of it ends up in the APK; the
 notices cover all of it. Libri's own code calls none of them but Media3 and ML Kit (CONTRIBUTING.md, rule 3), Guava's

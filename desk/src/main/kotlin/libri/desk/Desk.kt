@@ -50,6 +50,7 @@ fun main(args: Array<String>) {
             .also { it.firstFitOnly = System.getenv("LIBRI_FIRST_FIT") == "1" }
     }
     if (args[0] == "height") { Heighten.run(args); return }
+    if (args[0].startsWith("pdf")) { PdfDesk.run(args, font, spec, page); return }
     when (args[0]) {
         "render" -> {
             val text = AwtText(font)

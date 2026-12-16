@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -19,6 +20,8 @@ import libri.app.page.PageView
 import libri.app.page.TextPages
 import libri.app.platform.AndroidPen
 import libri.app.platform.Translation
+import libri.app.platform.PdfDoc
+import libri.app.platform.PdfReflow
 import libri.app.shared.KeptBooks
 import libri.app.shell.App
 import libri.app.shell.Screen
@@ -39,6 +42,7 @@ import libri.engine.book.TextBook
 import libri.engine.io.BookError
 import libri.engine.io.ChannelSource
 import libri.engine.layout.LayoutSpec
+import libri.engine.reflow.ReflowBook
 import libri.engine.util.Interner
 import libri.engine.xml.Name
 import java.nio.channels.FileChannel
@@ -53,6 +57,8 @@ class ReaderScreen(
     internal val visiting: Boolean = false,
     /** Where a jump from the paired audiobook opens the book: a CFI; null for its saved place. */
     internal var arriving: String? = null,
+    /** A PDF read reflowed: the page of it to open at (coming from its own pages), or -1 for its saved place. */
+    internal val startPage: Int = -1,
 ) : Screen(), TextPages.Host {
     override val ownPaper: Boolean get() = true
     override val arrivesAtOnce: Boolean get() = true
@@ -77,6 +83,9 @@ class ReaderScreen(
 
     internal var channel: FileChannel? = null
     internal var source: ChannelSource? = null
+    /** A PDF read reflowed: Android's renderer for it (its pictures are parts of its pages) and what draws and reads them. */
+    internal var pdf: PdfDoc? = null
+    internal var pdfReflow: PdfReflow? = null
     internal var text: TextBook? = null
     internal var textLanguage: String = ""
     internal var reader: Reader? = null
@@ -260,6 +269,7 @@ class ReaderScreen(
         // A turn ends the selection, its popup and a note.
         if (turned) selection.end()
         shownPage = page
+        readAhead(page)
         if (turned) jumps.turned()
         time.page(page.fraction, turned)
         marks.onShown(page)
@@ -278,6 +288,28 @@ class ReaderScreen(
 
     /** How far through the book a page is, as the bar shows it: the last page saves as the whole book read, not 0.993. */
     private fun savedFraction(page: Page): Double = shownFraction(page.fraction, page.number.takeIf { it >= 0 }?.plus(1), page.of.takeIf { it > 0 })
+
+    /**
+     * A reflowed PDF is told where the reader is: its scanned pages near there are recognized ahead, a few at a time
+     * (ReflowBook.near). Not while the phone is saving its battery: a page is then recognized when the reader comes to it.
+     */
+    private fun readAhead(page: Page) {
+        val b = text as? ReflowBook ?: return
+        if (page.number < 0) return
+        if (savingPower()) b.rest() else b.near(page.number)
+    }
+
+    private var powerAsked = 0L
+    private var powerSaving = false
+
+    /** Whether Android's battery saver is on, asked at most twice a minute. */
+    private fun savingPower(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (powerAsked != 0L && now - powerAsked < 30_000L) return powerSaving
+        powerAsked = now
+        powerSaving = try { (root.context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true } catch (e: Exception) { false }
+        return powerSaving
+    }
 
     override fun onPageNumbers(ready: Boolean) {
         if (ready == pageNumbers) return
@@ -437,9 +469,12 @@ class ReaderScreen(
         applySettings()
         ticking()
         aaOnReturn?.let { at -> aaOnReturn = null; backToAa(host, this, at) }
+        shownPage?.let { readAhead(it) }
     }
 
     override fun onHide() {
+        // Nothing is recognized ahead for a book that is not on the screen.
+        (text as? ReflowBook)?.rest()
         host.pageColors(null)
         time.hidden()
         if (::root.isInitialized) root.removeCallbacks(minute)
@@ -454,6 +489,7 @@ class ReaderScreen(
     }
 
     override fun onPause() {
+        (text as? ReflowBook)?.rest()
         leave()
         // A turn just before may still have its place being worked out on the reading thread, after the flush above: the
         // shown page's place is asked again and saved at once, or a kill now would lose it.
@@ -507,7 +543,12 @@ class ReaderScreen(
         app.pictures.forgetBook()
         val s = source
         val b = text
-        val keeping = s != null && b != null && !visiting
+        // Nothing more is read ahead, and nothing made while the book closes is kept.
+        (b as? ReflowBook)?.close()
+        // A reflowed PDF is not kept open for its next opening: its renderer is let go with the screen.
+        val d = pdf
+        val dr = pdfReflow
+        val keeping = s != null && b != null && !visiting && d == null
         // The place first, then the reader closed: closing would drop a turn's place still being worked out on the reading
         // thread. The reader closes in the answer, or after LAST_PLACE_MS at most.
         val r = reader
@@ -520,7 +561,11 @@ class ReaderScreen(
                 r?.close()
                 if (!keeping) {
                     val c = channel
-                    app.threads.reading { try { s?.close() ?: c?.close() } catch (e: Exception) { /* the book closed: its file let go either way */ } }
+                    app.threads.reading {
+                        try { s?.close() ?: c?.close() } catch (e: Exception) { /* the book closed: its file let go either way */ }
+                        // After the reader's last task: a page still asking for a picture finds the renderer closed, and gets none.
+                        try { dr?.close(); d?.close() } catch (e: Exception) { /* the same */ }
+                    }
                 }
             }
         }

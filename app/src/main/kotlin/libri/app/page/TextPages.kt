@@ -5,6 +5,7 @@ import libri.app.ink.FootStrip
 import libri.app.ink.PageLetters
 import libri.app.kit.Strings
 import libri.app.platform.AndroidPen
+import libri.app.platform.PictureDrawer
 import libri.app.platform.Pictures
 import libri.app.shell.CrashLog
 import libri.engine.book.Page
@@ -21,6 +22,9 @@ import java.util.Locale
 class TextPages(private val reader: Reader, private val pen: AndroidPen, private val pictures: Pictures, private val host: Host) : PageSource, ReaderListener {
     override var listener: PageSource.Listener? = null
     override val inked: Boolean get() = true
+
+    /** Set for a book whose pictures are drawn, not read from files (a reflowed PDF): they are asked of it at the size shown. */
+    var drawer: PictureDrawer? = null
 
     var left = 0f
     var top = 0f
@@ -214,7 +218,9 @@ class TextPages(private val reader: Reader, private val pen: AndroidPen, private
             val w = ((list.pictureRect[i * 4 + 2] - list.pictureRect[i * 4]) * scale).toInt().coerceAtLeast(1)
             val h = ((list.pictureRect[i * 4 + 3] - list.pictureRect[i * 4 + 1]) * scale).toInt().coerceAtLeast(1)
             val chapter = page.chapter
-            pictures.want(chapter, node, w, h, { reader.session.pictureBytes(chapter, node) }) { redrawWith(chapter) }
+            val d = drawer
+            if (d != null) pictures.wantDrawn(chapter, node, w, h, { reader.session.picturePath(chapter, node) }, d) { redrawWith(chapter) }
+            else pictures.want(chapter, node, w, h, { reader.session.pictureBytes(chapter, node) }) { redrawWith(chapter) }
         }
     }
 

@@ -25,6 +25,7 @@ class Threads(private val net: ExecutorService = networkThreads()) : Work {
     private val faceThread = single("libri-faces", Thread.NORM_PRIORITY)
     private val pictureThread = single("libri-pictures", Thread.NORM_PRIORITY)
     private val syncThread = single("libri-sync", Thread.NORM_PRIORITY)
+    private val scanThread = single("libri-scan", Thread.MIN_PRIORITY)
     private val pool: ExecutorService = Executors.newFixedThreadPool(maxOf(2, Runtime.getRuntime().availableProcessors() - 2)) { task ->
         Thread(task, "libri-background").apply { priority = Thread.NORM_PRIORITY - 1 }
     }
@@ -40,6 +41,12 @@ class Threads(private val net: ExecutorService = networkThreads()) : Work {
 
     /** A pairing or a jump, one at a time; each keeps the thread for many seconds. */
     fun sync(task: Runnable) { syncThread.execute(task) }
+
+    /**
+     * A scanned PDF's pages recognized ahead of the reader, one at a time, on the lowest thread there is: it gives way to
+     * everything else, and the pool is left to the open book.
+     */
+    fun scans(task: Runnable) { scanThread.execute(task) }
 
     /** A task that waits on the network (a word looked up), on a thread of its own. */
     fun network(task: Runnable) { net.execute(task) }

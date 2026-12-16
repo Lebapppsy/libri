@@ -3,6 +3,7 @@ package libri.app.screens.reader
 import android.net.Uri
 import libri.app.kit.Confirm
 import libri.app.kit.Strings
+import libri.app.shared.PdfMode
 import libri.app.shell.App
 import libri.app.shell.MainActivity
 import libri.core.model.BookRecord
@@ -25,7 +26,7 @@ internal object BookAccess {
             val after = {
                 app.threads.load({ !lost(app, book) }) { readable ->
                     if (!readable) host.toast(Strings.Errors.bookNotThere(inFolder))
-                    else host.screens.push(if (book.format == "cbz" || book.format == "pdf") PagedScreen(book) else ReaderScreen(book))
+                    else host.screens.push(if (book.format == "cbz" || (book.format == "pdf" && !PdfMode.reflows(host, book.id))) PagedScreen(book) else ReaderScreen(book))
                 }
             }
             if (inFolder) app.platform.files.pickFolder { folder -> if (folder != null) after() }

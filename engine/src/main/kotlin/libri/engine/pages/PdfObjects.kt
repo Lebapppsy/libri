@@ -28,8 +28,11 @@ internal class PdfDict(@JvmField val map: HashMap<String, Any?>) {
     operator fun get(key: String): Any? = map[key]
 }
 
-/** A stream: its dictionary and where its bytes lie in the file (or in a decoded object stream: never, by the spec). */
-internal class PdfStream(@JvmField val dict: PdfDict, @JvmField val start: Long, @JvmField val length: Long)
+/**
+ * A stream: its dictionary and where its bytes lie in the file (or in a decoded object stream: never, by the spec).
+ * `num` and `gen` are the object it is (-1 when not known), which an encrypted file's key is made with.
+ */
+internal class PdfStream(@JvmField val dict: PdfDict, @JvmField val start: Long, @JvmField val length: Long, @JvmField val num: Int = -1, @JvmField val gen: Int = 0)
 
 /** Bytes read by position: the file through a few kept blocks, or an array (a decoded stream). -1 past the end. */
 internal interface PdfBytes {
@@ -95,6 +98,9 @@ internal class FileBytes(private val source: ByteSource) : PdfBytes {
 
 /** Reads objects and words from bytes, from a position on (section 7.2 and 7.3 of the specification). */
 internal class PdfLexer(private val b: PdfBytes, var pos: Long) {
+    /** The byte at `p`, wherever the lexer stands; -1 past the end. */
+    fun peek(p: Long): Int = b.at(p)
+
     fun skipSpace() {
         while (true) {
             val c = b.at(pos)
@@ -313,6 +319,16 @@ internal class PdfFile(source: ByteSource) {
     }
     val trailer: PdfDict
 
+    /**
+     * What unlocks an encrypted file's streams when it opens with no password; null for a file that is not encrypted, and
+     * for one that asks for a password ([locked]). Made at the first stream decoded.
+     */
+    private val crypt: PdfCrypt? by lazy {
+        val e = dict(trailer["Encrypt"]) ?: return@lazy null
+        val id = ((resolve(trailer["ID"]) as? List<*>)?.firstOrNull()?.let { resolve(it) } as? PdfString)?.bytes ?: ByteArray(0)
+        PdfCrypt.open(this, e, id)
+    }
+
     init {
         trailer = readCrossReference()
     }
@@ -350,22 +366,60 @@ internal class PdfFile(source: ByteSource) {
         return bytes.range(s.start, s.length.toInt())
     }
 
-    /** A stream decoded: no filter, or Flate with or without a PNG predictor. Anything else is not followed. */
-    fun decoded(s: PdfStream, most: Int): ByteArray {
+    /**
+     * A stream decoded: Flate and LZW (with the PNG and TIFF predictors), ASCII85, ASCIIHex and RunLength, one after the
+     * other as the stream names them; unlocked first when the file is encrypted and opens with no password. A picture's
+     * filters (DCT, JPX, CCITT, JBIG2) are not followed. `loose` keeps what a damaged Flate stream gave before it broke.
+     */
+    fun decoded(s: PdfStream, most: Int, loose: Boolean = false): ByteArray {
         val filters = filterNames(s.dict["Filter"])
-        val raw = raw(s, most)
-        if (filters.isEmpty()) return raw
-        if (filters.size != 1 || filters[0] != "FlateDecode") throw PdfBroken("a filter not followed: $filters")
-        val inflated = inflate(raw, most)
-        val parms = resolve(s.dict["DecodeParms"]).let { if (it is List<*>) resolve(it.firstOrNull()) else it } as? PdfDict
+        var data = raw(s, most)
+        // The cross-reference is never encrypted (and is read before the trailer that says how the rest is).
+        if (s.num >= 0 && name(s.dict["Type"]) != "XRef") {
+            val c = crypt
+            if (c != null && !ownCryptFilter(s, filters)) data = c.stream(data, s.num, s.gen)
+        }
+        if (filters.isEmpty()) return data
+        val allParms = resolve(s.dict["DecodeParms"])
+        for ((i, filter) in filters.withIndex()) {
+            val parms = (if (allParms is List<*>) resolve(allParms.getOrNull(i)) else if (i == 0) allParms else null) as? PdfDict
+            data = when (filter) {
+                "FlateDecode", "Fl" -> predicted(inflate(data, most, loose), parms)
+                "LZWDecode", "LZW" -> predicted(lzw(data, most, (number(parms?.get("EarlyChange"))?.toInt() ?: 1) != 0), parms)
+                "ASCII85Decode", "A85" -> ascii85(data)
+                "ASCIIHexDecode", "AHx" -> asciiHex(data)
+                "RunLengthDecode", "RL" -> runLength(data, most)
+                "Crypt" -> data
+                else -> throw PdfBroken("a filter not followed: $filter")
+            }
+        }
+        return data
+    }
+
+    /** Whether a stream names the Identity crypt filter for itself: it is stored as it is in an encrypted file. */
+    private fun ownCryptFilter(s: PdfStream, filters: List<String>): Boolean {
+        val at = filters.indexOf("Crypt")
+        if (at < 0) return false
+        val all = resolve(s.dict["DecodeParms"])
+        val parms = (if (all is List<*>) resolve(all.getOrNull(at)) else all) as? PdfDict
+        return (name(parms?.get("Name")) ?: "Identity") == "Identity"
+    }
+
+    private fun predicted(data: ByteArray, parms: PdfDict?): ByteArray {
         val predictor = number(parms?.get("Predictor"))?.toInt() ?: 1
-        if (predictor <= 1) return inflated
-        if (predictor < 10) throw PdfBroken("a TIFF predictor")
+        if (predictor <= 1) return data
         val colors = number(parms?.get("Colors"))?.toInt() ?: 1
         val bits = number(parms?.get("BitsPerComponent"))?.toInt() ?: 8
         val columns = number(parms?.get("Columns"))?.toInt() ?: 1
-        return unpredict(inflated, colors, bits, columns)
+        if (predictor < 10) {
+            if (predictor != 2 || bits != 8) throw PdfBroken("a TIFF predictor")
+            return untiff(data, colors, columns)
+        }
+        return unpredict(data, colors, bits, columns)
     }
+
+    /** Whether the file is encrypted and does not open with an empty password: nothing of it can be read. */
+    val locked: Boolean get() = encrypted && crypt == null
 
     fun filterNames(v: Any?): List<String> = when (val f = resolve(v)) {
         null -> emptyList()
@@ -425,7 +479,7 @@ internal class PdfFile(source: ByteSource) {
     private fun readAt(offset: Long, expect: Int): Any? {
         val lx = PdfLexer(bytes, offset)
         val n = lx.next()
-        lx.next()
+        val g = lx.next()
         val word = lx.next()
         if (n !is Long || word !is PdfWord || word.word != "obj") throw PdfBroken("no object at its offset")
         if (expect >= 0 && n.toInt() != expect) throw PdfBroken("another object at its offset")
@@ -439,7 +493,7 @@ internal class PdfFile(source: ByteSource) {
                 if (bytes.at(p) == 13) p++
                 if (bytes.at(p) == 10) p++
                 val length = streamLength(v, p)
-                return PdfStream(v, p, length)
+                return PdfStream(v, p, length, n.toInt(), (g as? Long)?.toInt() ?: 0)
             }
             lx.pos = save
         }
@@ -607,12 +661,13 @@ internal class PdfFile(source: ByteSource) {
         const val MOST_OBJECTS = 4096
         const val MOST_STREAMS = 4
 
-        fun inflate(data: ByteArray, most: Int): ByteArray {
+        fun inflate(data: ByteArray, most: Int, loose: Boolean = false): ByteArray {
             val inflater = Inflater()
+            var out = ByteArray(0)
+            var n = 0
             try {
                 inflater.setInput(data)
-                var out = ByteArray(maxOf(256, minOf(most, data.size * 4)))
-                var n = 0
+                out = ByteArray(maxOf(256, minOf(most, data.size * 4)))
                 while (!inflater.finished()) {
                     if (n == out.size) {
                         if (out.size >= most) throw PdfBroken("a stream inflates past the limit")
@@ -624,10 +679,132 @@ internal class PdfFile(source: ByteSource) {
                 }
                 return out.copyOf(n)
             } catch (e: DataFormatException) {
+                if (loose && n > 0) return out.copyOf(n)
                 throw PdfBroken("a stream does not inflate")
             } finally {
                 inflater.end()
             }
+        }
+
+        /** LZW as PDF writes it: codes of 9 to 12 bits, 256 clears the table, 257 ends the data. */
+        fun lzw(data: ByteArray, most: Int, early: Boolean): ByteArray {
+            val out = java.io.ByteArrayOutputStream(data.size * 3)
+            val prefix = IntArray(4096)
+            val last = ByteArray(4096)
+            val length = IntArray(4096)
+            for (i in 0 until 256) { last[i] = i.toByte(); length[i] = 1; prefix[i] = -1 }
+            var next = 258
+            var width = 9
+            var previous = -1
+            var bits = 0
+            var held = 0
+            var at = 0
+            val piece = ByteArray(4096)
+            while (at < data.size || held >= width) {
+                while (held < width && at < data.size) { bits = (bits shl 8) or (data[at++].toInt() and 0xFF); held += 8 }
+                if (held < width) break
+                val code = (bits ushr (held - width)) and ((1 shl width) - 1)
+                held -= width
+                if (code == 256) { next = 258; width = 9; previous = -1; continue }
+                if (code == 257) break
+                // A code not yet in the table is the previous piece with its own first byte after it.
+                val known = code < next
+                if (!known && (code != next || previous < 0)) throw PdfBroken("damaged LZW data")
+                val from = if (known) code else previous
+                var n = length[from]
+                var c = from
+                var i = n
+                while (c >= 0 && i > 0) { piece[--i] = last[c]; c = prefix[c] }
+                if (!known) { piece[n] = piece[0]; n++ }
+                out.write(piece, 0, n)
+                if (out.size() > most) throw PdfBroken("a stream unpacks past the limit")
+                if (previous >= 0 && next < 4096) {
+                    prefix[next] = previous
+                    last[next] = piece[0]
+                    length[next] = length[previous] + 1
+                    next++
+                }
+                previous = code
+                val full = next + (if (early) 1 else 0)
+                width = if (full >= 4096) 12 else if (full > 2047) 12 else if (full > 1023) 11 else if (full > 511) 10 else 9
+            }
+            return out.toByteArray()
+        }
+
+        fun ascii85(data: ByteArray): ByteArray {
+            val out = java.io.ByteArrayOutputStream(data.size)
+            val group = IntArray(5)
+            var n = 0
+            var i = 0
+            // A leading "<~" is allowed, "~>" ends the data.
+            if (data.size >= 2 && data[0] == '<'.code.toByte() && data[1] == '~'.code.toByte()) i = 2
+            while (i < data.size) {
+                val c = data[i++].toInt() and 0xFF
+                if (c == '~'.code) break
+                if (PdfLexer.isSpace(c)) continue
+                if (c == 'z'.code && n == 0) { out.write(0); out.write(0); out.write(0); out.write(0); continue }
+                if (c < '!'.code || c > 'u'.code) throw PdfBroken("damaged ASCII85 data")
+                group[n++] = c - '!'.code
+                if (n == 5) {
+                    var v = 0L
+                    for (k in 0 until 5) v = v * 85 + group[k]
+                    out.write((v ushr 24).toInt()); out.write((v ushr 16).toInt()); out.write((v ushr 8).toInt()); out.write(v.toInt())
+                    n = 0
+                }
+            }
+            if (n > 1) {
+                for (k in n until 5) group[k] = 84
+                var v = 0L
+                for (k in 0 until 5) v = v * 85 + group[k]
+                for (k in 0 until n - 1) out.write((v ushr (24 - 8 * k)).toInt())
+            }
+            return out.toByteArray()
+        }
+
+        fun asciiHex(data: ByteArray): ByteArray {
+            val out = java.io.ByteArrayOutputStream(data.size / 2)
+            var high = -1
+            for (b in data) {
+                val c = b.toInt() and 0xFF
+                if (c == '>'.code) break
+                val v = PdfLexer.hexValue(c)
+                if (v < 0) continue
+                if (high < 0) high = v else { out.write((high shl 4) or v); high = -1 }
+            }
+            if (high >= 0) out.write(high shl 4)
+            return out.toByteArray()
+        }
+
+        fun runLength(data: ByteArray, most: Int): ByteArray {
+            val out = java.io.ByteArrayOutputStream(data.size * 2)
+            var i = 0
+            while (i < data.size) {
+                val n = data[i++].toInt() and 0xFF
+                if (n == 128) break
+                if (n < 128) {
+                    val count = minOf(n + 1, data.size - i)
+                    out.write(data, i, count)
+                    i += count
+                } else if (i < data.size) {
+                    val v = data[i++].toInt()
+                    repeat(257 - n) { out.write(v) }
+                }
+                if (out.size() > most) throw PdfBroken("a stream unpacks past the limit")
+            }
+            return out.toByteArray()
+        }
+
+        /** The TIFF predictor (2) for 8-bit samples: each sample is the difference from the one to its left. */
+        fun untiff(data: ByteArray, colors: Int, columns: Int): ByteArray {
+            val row = colors * columns
+            if (row <= 0) throw PdfBroken("a bad predictor row")
+            val out = data.copyOf()
+            var at = 0
+            while (at + row <= out.size) {
+                for (i in colors until row) out[at + i] = (out[at + i] + out[at + i - colors]).toByte()
+                at += row
+            }
+            return out
         }
 
         /** The PNG predictors (10 to 15): each row starts with its own filter byte. */

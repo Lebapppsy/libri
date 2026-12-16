@@ -1,5 +1,6 @@
 package libri.app.screens.reader
 
+import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import libri.app.kit.Confirm
@@ -76,7 +77,7 @@ private fun PagedScreen.openPdf(file: FileChannel) {
     // The renderer lives on the reading thread: every call to it is made there.
     app.threads.reading {
         val made = runCatching {
-            val descriptor = descriptor(book.file.uri) ?: throw IOException(Strings.Errors.MISSING)
+            val descriptor = pdfDescriptor(context, book.file.uri) ?: throw IOException(Strings.Errors.MISSING)
             // Whatever the renderer throws (a locked PDF throws a SecurityException), the descriptor is closed.
             val d = try {
                 PdfDoc(descriptor)
@@ -125,11 +126,12 @@ private fun PagedScreen.readOutline(d: PdfDoc, s: ChannelSource) {
     }
 }
 
-private fun PagedScreen.descriptor(uri: String): ParcelFileDescriptor? = try {
+/** A PDF's file opened for Android's renderer, whichever way the library holds it; null when it cannot be. */
+internal fun pdfDescriptor(context: Context, uri: String): ParcelFileDescriptor? = try {
     when {
-        uri.startsWith("content:") -> root.context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+        uri.startsWith("content:") -> context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
         uri.startsWith("file:") || uri.startsWith("/") -> ParcelFileDescriptor.open(File(Uri.parse(uri).path ?: uri), ParcelFileDescriptor.MODE_READ_ONLY)
-        uri.startsWith("app://") -> ParcelFileDescriptor.open(File(root.context.filesDir, uri.removePrefix("app://")), ParcelFileDescriptor.MODE_READ_ONLY)
+        uri.startsWith("app://") -> ParcelFileDescriptor.open(File(context.filesDir, uri.removePrefix("app://")), ParcelFileDescriptor.MODE_READ_ONLY)
         else -> null
     }
 } catch (e: Exception) {
@@ -153,10 +155,15 @@ private fun PagedScreen.comicStart(c: Comic): Int {
     return sizes.size - 1
 }
 
-/** Where a PDF opens: the saved page (`epubcfi(/6/N)`), else its fraction, every page counted alike. */
+/**
+ * Where a PDF opens: the page its reflowed text sent the reader from, else the saved page (`epubcfi(/6/N)`), else its
+ * fraction, every page counted alike. (A place saved in the reflowed text is inside a chapter, `…!/4/…`: no page of the
+ * PDF, so its fraction is gone by.)
+ */
 private fun PagedScreen.pdfStart(n: Int): Int {
+    if (startPage in 0 until n) return startPage
     val p = saved ?: return 0
-    val at = Cfi.pageOf(p.cfi)
+    val at = if ('!' in p.cfi) -1 else Cfi.pageOf(p.cfi)
     if (at in 0 until n) return at
     return (Math.ceil(p.fraction * n).toInt() - 1).coerceIn(0, n - 1)
 }

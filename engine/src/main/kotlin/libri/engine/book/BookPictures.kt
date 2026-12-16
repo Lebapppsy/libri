@@ -24,6 +24,7 @@ object BookPictures {
         val found = ArrayList<BookPicture>()
         val uses = HashMap<String, Int>()
         for (c in 0 until book.chapterCount) {
+            if (!book.chapterReady(c)) continue
             val dom = try { book.chapterTree(c, names) } catch (e: BookError) { continue } catch (e: RuntimeException) { continue }
             val chapterPath = book.chapterPath(c)
             for (node in 1 until dom.size) {

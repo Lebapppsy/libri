@@ -25,6 +25,10 @@ Fastest & smoothest, ready to compete with even the biggest ones out there.
 
 Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It breaks a whole paragraph's lines at once, like a printed book, hyphenates, hangs the quotes in the margin and opens a chapter with a drop cap. And it's quick: a new book's first page in about a tenth of a second.
 
+## PDFs that read like books
+
+A PDF opens reflowed: two columns become one, in your type and your size, on your paper. Tables, formulas and figures stay as pictures where they stood; page numbers and running heads are gone. Scanned PDFs too, recognized on the phone a few pages ahead of you, never the whole book at once. Nothing of a PDF is worked on before you get to it. The menu's "Show the PDF's pages" brings the printed pages back. How it works: `docs/REFLOW.md`.
+
 ## The ink & paper engine
 
 Want a better experience for reading than what you already know?

@@ -176,6 +176,13 @@ class Reader(
 
     /** Jumps to a page of the whole book; false while the index is not complete. */
     fun goToPage(bookPage: Int): Boolean {
+        val own = book.ownPages
+        if (own > 0) {
+            // The book's own page: where it starts in its chapter.
+            val p = bookPage.coerceIn(0, own - 1)
+            jump { r -> moveTo(book.ownPageChapter(p).coerceIn(0, book.chapterCount - 1), book.ownPageAnchor(p), r) }
+            return true
+        }
         if (!indexDone) return false
         jump {
             val at = index!!.locate(bookPage)
@@ -248,6 +255,9 @@ class Reader(
 
     /** The file of picture `node` of chapter `chapter`, as a page's display list names it; null when none. */
     fun pictureOf(chapter: Int, node: Int, done: (ByteArray?) -> Unit) = ask(done, null) { session.pictureBytes(chapter, node) }
+
+    /** The path inside the book of picture `node` of chapter `chapter`; null when none. */
+    fun picturePathOf(chapter: Int, node: Int, done: (String?) -> Unit) = ask(done, null) { session.picturePath(chapter, node) }
 
     /** Short of memory: lets go of the words shaped for this book; pages already made are kept. Any thread. */
     fun trimMemory() = text.forgetWords()
@@ -710,7 +720,11 @@ class Reader(
         // A file no contents entry starts in goes by its own heading, not by the entry of a file before it.
         val heading = if (entry >= 0 && entryStart < 0 && dom != null && (entryStarts[chapter]?.size ?: 0) == 0)
             headings.getOrPut(chapter) { headingIn(dom) } else ""
-        return Page(chapter, page, pages, list, first, fraction, if (idx.complete) idx.pageNumber(chapter, page) else -1, idx.total, links, bottomOf(l, layoutPage),
+        val own = book.ownPages
+        // A book's own page: the last one begun on this page, as a contents entry is the last begun on it.
+        val number = if (own > 0) book.ownPageOf(chapter, dom, if (l.pageCount > 0) maxOf(first.node, lastNodeOn(l, layoutPage)) else first.node)
+            else if (idx.complete) idx.pageNumber(chapter, page) else -1
+        return Page(chapter, page, pages, list, first, fraction, number, if (own > 0) own else idx.total, links, bottomOf(l, layoutPage),
             entry, opens, tops, if (opens) firstEntryOn(chapter, page, first) else -1, rowBottomsOf(l, layoutPage, tops.size), endsEntry, heading)
     }
 
@@ -768,6 +782,12 @@ class Reader(
     /** Starts making the page index of the chapters it lacks ([PageIndexer]) unless under way; with none lacking, it is complete. */
     private fun makeIndex() {
         val idx = index ?: return
+        if (book.ownPages > 0) {
+            // A book that numbers its own pages is not counted: its numbers are there from the start.
+            val total = book.chapterCount
+            work.main { if (!closed) listener.onIndexed(total, total) }
+            return
+        }
         if (indexer != null) return
         val missing = (0 until book.chapterCount).filter { idx.pagesIn(it) < 0 }.toIntArray()
         if (missing.isEmpty()) { indexComplete(idx); return }

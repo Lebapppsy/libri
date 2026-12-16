@@ -16,6 +16,20 @@ internal class ReaderPictures(private val screen: ReaderScreen) {
         if (screen.bars.shown) return false
         val r = screen.reader ?: return false
         val (chapter, node) = screen.pages?.pictureAt(x, y) ?: return false
+        val drawn = screen.pdfReflow
+        if (drawn != null) {
+            // A reflowed PDF's table or figure, drawn again from the page well over the screen's size: sharp when pinched open.
+            val most = minOf(4096, (maxOf(screen.viewW, screen.viewH) * LARGE).toInt())
+            showPictures(1, 0, { _, done ->
+                r.picturePathOf(chapter, node) { path ->
+                    screen.app.threads.pictures {
+                        val b = try { path?.let { drawn.drawLarge(it, most) } } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                        screen.app.threads.main { if (!screen.closed) done(b) else b?.recycle() }
+                    }
+                }
+            }, { "" }, null)
+            return true
+        }
         showPictures(1, 0, { _, done -> r.pictureOf(chapter, node) { bytes -> decodePicture(bytes, done) } }, { "" }, null)
         return true
     }
@@ -49,6 +63,11 @@ internal class ReaderPictures(private val screen: ReaderScreen) {
     fun pictureBitmap(p: BookPicture, w: Int, h: Int, done: (Bitmap?) -> Unit) {
         val r = screen.reader ?: return done(null)
         r.pictureFile(p.path) { bytes -> decodePicture(bytes, done, w, h) }
+    }
+
+    private companion object {
+        /** A PDF's picture opened full screen is drawn this many times the screen's longer side: room to pinch it open. */
+        const val LARGE = 2.5f
     }
 
     fun goToPicture(p: BookPicture) {

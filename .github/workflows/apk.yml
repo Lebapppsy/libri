@@ -1,0 +1,45 @@
+name: APK
+
+# Builds installable APKs and keeps them with the run (Actions > APK > the run > Artifacts > libri-apk).
+#   app-debug.apk   every phone and the emulator; not shrunk, so larger and slower. Installs as "Libri debug".
+#   app-shrunk.apk  the release build (shrunk, arm64 phones) under the debug key. Installs as "Libri shrunk".
+# Both install beside the Libri from the releases page: each has its own id. Neither is signed with the project's
+# release key (docs/RELEASING.md).
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # The debug key is made on first use. Kept between runs, so a newer build installs over an older one; when the
+      # cache is lost the next build has a new key and Android asks for the old build to be uninstalled first
+      # (export the library before: Settings > Backup).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: libri-debug-key
+      - name: Debug APK
+        run: ./gradlew :app:assembleDebug
+      - name: Shrunk APK
+        # Kept apart: if the shrinker stops on something, the debug APK is still there to install.
+        continue-on-error: true
+        run: ./gradlew :app:assembleShrunk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libri-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/shrunk/*.apk
+          if-no-files-found: error

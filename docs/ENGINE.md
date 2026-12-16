@@ -30,6 +30,7 @@ index (two numbers per page).
 | Place | `place/Place`, `place/Cfi`, `place/Progress`, `layout/HitTest`, `place/Search` | Where the reader is, as an EPUB CFI; progress through the book; what is under a finger; search. | Real |
 | Fonts | `text/FontBook`, `text/Woff` | A book's fonts: WOFF unpacked to the plain font the phone reads, small capitals from the font when the platform offers them (`Fonts.smallCaps`). | Real; WOFF2 not read (decided) |
 | Remember | `cache/PageIndex` | Where every page starts for one book and one set of settings; saved through `MadeStore`. | Real |
+| Reflow | `pages/PdfPageText`, `pages/PdfMarks`, `pages/PdfFonts`, `pages/PdfCrypt`, `reflow/PageLayout`, `reflow/ReflowWriter`, `reflow/ReflowBook`, `reflow/ScanPages` | A PDF as a `TextBook`: its words read with their places, its columns put in order, its paragraphs joined, its tables, formulas and figures kept as pictures of the page; numbered by the PDF's own pages, so no page index and nothing made ahead of the reader but a few scanned pages (`REFLOW.md`). | Real; never yet run on a phone |
 | Other books | `fb2/Fb2Book`, `mobi/MobiBook`, `book/TextBooks`, `pages/Comic`, `pages/PdfOutline`, `pages/PdfScans` | FB2 and FBZ, MOBI and AZW as a `TextBook` (below); a book of text opened by its first bytes; a comic's pages in order; a PDF's contents list; which pages of a PDF are one photo and can skip the PDF engine. | FB2, MOBI real (stage 6); the rest stages 4 and 5 |
 
 ## Why it is fast

@@ -100,6 +100,9 @@ dependencies {
     implementation("androidx.media3:media3-inspector:$media3")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")
+    // ML Kit's text recognizer, its model in the app (nothing downloaded): a scanned PDF's pages are read on the phone
+    // so their text can be reflowed.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // JUnit 4 for the app's own tests only, as for the engine's and core's.
     testImplementation("junit:junit:4.13.2")
 }

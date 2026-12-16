@@ -6,6 +6,7 @@ import libri.app.kit.Strings
 import libri.app.page.TextPages
 import libri.app.platform.AndroidPen
 import libri.app.shared.KeptBooks
+import libri.app.shared.PdfMode
 import libri.app.shell.CrashLog
 import libri.app.shell.said
 import libri.core.reader.customFamily
@@ -18,13 +19,23 @@ import libri.engine.book.ShapedWords
 import libri.engine.book.TextBook
 import libri.engine.book.TextBooks
 import libri.engine.book.checkedLanguage
+import libri.app.platform.PdfDoc
+import libri.app.platform.PdfReflow
+import libri.engine.book.BookDetails
 import libri.engine.io.BookError
 import libri.engine.io.ChannelSource
+import libri.engine.pages.PdfOutline
+import libri.engine.pages.PdfPageText
+import libri.engine.place.Cfi
+import libri.engine.reflow.ReflowBook
+import libri.engine.text.TextLanguage
+import java.io.IOException
 
 /* Opening a book of text: its file from the library, its package read on the reading thread, the engine's Reader made. */
 
 internal fun ReaderScreen.open() {
     val format = book.format
+    if (format == "pdf") { openPdf(); return }
     if (format !in TEXT_FORMATS) {
         host.toast(Strings.Reader.FORMAT_NOT_READ)
         root.post { if (!closed) host.screens.pop() }
@@ -98,6 +109,89 @@ private fun ReaderScreen.openKept(k: KeptBooks.Kept) {
 
 private class Opened(val source: ChannelSource, val book: TextBook, val contents: List<ContentsEntry>, val language: String)
 
+/**
+ * A PDF opened reflowed: Android's renderer for its pictures, the engine's reader of its text, and the two as a book of
+ * flowing text (ReflowBook) the reader sets like any other. A PDF that asks for a password goes to the page view, which
+ * asks for it.
+ */
+private fun ReaderScreen.openPdf() {
+    CrashLog.step("PDF opened reflowed")
+    val context = root.context
+    // A picture as wide as the column is drawn about as wide as the screen.
+    val pictureWidth = root.resources.displayMetrics.widthPixels.coerceIn(480, 1600)
+    app.threads.load({
+        val r = runCatching { if (visiting) app.library.openVisitor(book) else app.library.open(book.id) }
+        r to (r.isFailure && !visiting && BookAccess.lost(app, book))
+    }) { (result, lost) ->
+        if (closed) { result.getOrNull()?.file?.let { f -> app.threads.reading { runCatching { f.close() } } }; return@load }
+        val got = result.getOrElse { e ->
+            if (lost) { fail(null); BookAccess.ask(host, book) } else fail(said(e, Strings.Errors.MISSING))
+            return@load
+        }
+        channel = got.file
+        saved = got.position
+        val folderFont = customFamily(app.settings.font)
+        app.threads.reading {
+            if (folderFont != null) runCatching { app.fonts.declare(folderFont) }
+            val parsed = runCatching {
+                val descriptor = pdfDescriptor(context, book.file.uri) ?: throw IOException(Strings.Errors.MISSING)
+                val d = try {
+                    PdfDoc(descriptor)
+                } catch (e: Exception) {
+                    runCatching { descriptor.close() }
+                    throw if (e is SecurityException) BookError(BookError.Kind.Locked, "asks for a password") else BookError(BookError.Kind.Damaged, "the renderer cannot read it")
+                }
+                try {
+                    if (d.locked) throw BookError(BookError.Kind.Locked, "asks for a password")
+                    val n = d.pageCount
+                    if (n <= 0) throw BookError(BookError.Kind.Damaged, "no pages")
+                    val s = ChannelSource(got.file)
+                    val platform = PdfReflow(d)
+                    val outline = runCatching { PdfOutline.read(s) }.getOrDefault(emptyList())
+                    // Scanned pages are recognized ahead of the reader on the app's quietest thread, a few at a time ([ReflowBook.near]).
+                    val b = ReflowBook(PdfPageText(s), n, platform, BookDetails(book.title, listOf(book.author), book.language, "", null), outline, app.made, book.fileKey, pictureWidth) { task -> app.threads.scans(task) }
+                    // Its language, when the shelf does not know it, from its first pages' words (kept on the shelf by `ready`).
+                    val language = if (book.language.isNotEmpty()) book.language else runCatching { TextLanguage.checked("", plainText(b.chapterBytes(0))) }.getOrDefault("")
+                    OpenedReflow(s, b, b.contents(), language, d, platform)
+                } catch (e: Throwable) {
+                    runCatching { d.close() }
+                    throw e
+                }
+            }
+            app.threads.main {
+                if (closed) {
+                    parsed.getOrNull()?.let { o -> app.threads.reading { runCatching { o.platform.close() }; runCatching { o.doc.close() }; runCatching { o.source.close() } } }
+                    return@main
+                }
+                parsed.onSuccess { o ->
+                    pdf = o.doc
+                    pdfReflow = o.platform
+                    ready(o.source, o.book, o.contents, o.language)
+                }.onFailure { e ->
+                    if ((e as? BookError)?.kind == BookError.Kind.Locked && host.screens.top === this) host.screens.replace(PagedScreen(book, visiting))
+                    else fail(if (e is BookError) errorWords(e) else said(e, Strings.Errors.MISSING))
+                }
+            }
+        }
+    }
+}
+
+private class OpenedReflow(val source: ChannelSource, val book: ReflowBook, val contents: List<ContentsEntry>, val language: String, val doc: PdfDoc, val platform: PdfReflow)
+
+/** A chapter's words without its markup, the first 20,000 characters: enough to tell its language by. */
+private fun plainText(chapter: ByteArray): String {
+    val text = String(chapter, 0, minOf(chapter.size, 200_000), Charsets.UTF_8)
+    val out = StringBuilder()
+    var inTag = false
+    for (c in text) {
+        if (c == '<') { inTag = true; if (out.isNotEmpty() && out[out.length - 1] != ' ') out.append(' ') }
+        else if (c == '>') inTag = false
+        else if (!inTag) out.append(c)
+        if (out.length >= 20_000) break
+    }
+    return out.toString()
+}
+
 private fun ReaderScreen.ready(s: ChannelSource, b: TextBook, own: List<ContentsEntry>, language: String, words: ShapedWords? = null) {
     source = s
     text = b
@@ -130,6 +224,8 @@ private fun ReaderScreen.ready(s: ChannelSource, b: TextBook, own: List<Contents
         }
     }, app.hyphens, contents = c, words = words)
     tp = TextPages(r, pen, app.pictures, this)
+    // A reflowed PDF's pictures are parts of its pages: drawn at the size shown, with no file between.
+    if (b is ReflowBook) tp.drawer = pdfReflow
     reader = r
     app.whenShortOfMemory(trim)
     untilDestroyed { app.notShortOfMemory(trim) }
@@ -149,7 +245,20 @@ internal fun ReaderScreen.start() {
     // Opened from the paired audiobook: at the place heard; else where it was left.
     val at = arriving
     arriving = null
-    r.open(next, at ?: saved?.cfi, saved?.fraction ?: book.progress)
+    r.open(next, at ?: reflowPlace() ?: saved?.cfi, saved?.fraction ?: book.progress)
+}
+
+/**
+ * A reflowed PDF's place when it is a page: the one its page view sent the reader from, or a place saved by the page
+ * view (`epubcfi(/6/N)`, with no place inside a chapter). Null for a place saved in the reflowed text, and for other books.
+ */
+private fun ReaderScreen.reflowPlace(): String? {
+    val b = text as? ReflowBook ?: return null
+    if (startPage >= 0) return b.cfiOfPage(startPage)
+    val cfi = saved?.cfi ?: return null
+    if ('!' in cfi) return null
+    val page = Cfi.pageOf(cfi)
+    return if (page >= 0) b.cfiOfPage(page) else null
 }
 
 /** Not opened: `words` said (null when something else is asked instead), and back to where it was opened. */
@@ -173,3 +282,18 @@ internal fun ReaderScreen.errorWords(e: Throwable): String = when ((e as? BookEr
 
 /** The books of text the engine opens here (MOBI stands for AZW too). */
 private val TEXT_FORMATS = setOf("epub", "fb2", "fbz", "mobi")
+
+/**
+ * From a reflowed PDF to its own pages, at the page the words shown were read from; the choice is kept for this book.
+ * The page is found on the reading thread (the chapter's tree is the engine's).
+ */
+internal fun ReaderScreen.toPdfPages() {
+    val b = text as? ReflowBook ?: return
+    val r = reader ?: return
+    val shown = shownPage ?: return
+    PdfMode.set(host, book.id, false)
+    app.threads.reading {
+        val page = runCatching { b.pageAt(shown.chapter, r.session.tree(shown.chapter), shown.place.node) }.getOrDefault(b.firstPage(shown.chapter))
+        app.threads.main { if (!closed && host.screens.top === this) host.screens.replace(PagedScreen(book, visiting, startPage = page)) }
+    }
+}
