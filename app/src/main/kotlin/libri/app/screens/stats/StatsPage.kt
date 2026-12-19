@@ -83,7 +83,6 @@ class StatsPage(context: Context, private val host: () -> MainActivity) : FrameL
         reading = true
         app.threads.load({
             // Takes in the player's time heard so far.
-            app.takeHeard()
             Read(app.stats.snapshot(), app.library.books(), app.audiobooks.list(), FinishedParts.load(app))
         }, failed = { reading = false; done?.invoke() }) { r ->
             reading = false

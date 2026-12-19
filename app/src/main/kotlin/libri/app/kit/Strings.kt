@@ -32,7 +32,7 @@ object Strings {
         const val READ = "Read"
         const val LISTEN = "Listen"
         const val STATS = "Stats"
-        const val ADD = "Add books and audiobooks"
+        const val ADD = "Add books"
         const val SORT = "Sort and filter"
         const val SETTINGS = "Settings"
         /** The empty shelf's first key. */
@@ -279,204 +279,21 @@ object Strings {
 
     /** Reading and listening at one place: a book paired with its audiobook, and the jumps between them. */
     object Sync {
-        const val PAIR_WITH_AUDIOBOOK = "Pair with an audiobook"
-        const val PAIR_WITH_BOOK = "Pair with a book"
-        const val UNPAIR = "Unpair"
         /** "From here" takes your place to the other side and opens it; "Go to where you…" brings the other's place here. */
         const val LISTEN_FROM_HERE = "Listen from here"
-        const val TO_LISTENED = "Go to where you listened"
-        const val NOT_HEARD = "The audiobook hasn't been played yet."
         const val READ = "Read from here"
-        const val TO_READ = "Go to where you read"
         const val NOT_OPENED = "The book hasn't been opened yet."
-        const val UNPAIRED = "Unpaired"
 
-        // The sheet to pick the other.
-        const val PAIR_TITLE = "Read and listen"
-        const val PICK_BOOK = "Which book is this audiobook?"
-        const val PICK_AUDIO = "Which audiobook reads this book?"
-        const val PICK_BOOK_WORDS = "Pick the book, and Libri matches the two, so you can go from one to the other at the same place. " +
-            "Matching takes one to three minutes."
-        const val PICK_AUDIO_WORDS = "Pick the audiobook, and Libri matches the two, so you can go from one to the other at the same place. " +
-            "Matching takes one to three minutes."
         const val NO_BOOKS = "There is no book of text in Libri to pair it with."
-        const val NO_AUDIOBOOKS = "There is no audiobook in Libri to pair it with."
-        const val LIKELY = "Likely"
-        const val OTHERS = "The others"
-        fun movePair(title: String): String = "“$title” is paired already. Pair it with this one instead?"
         const val MOVE = "Pair this one"
         const val CANCEL = "Cancel"
 
-        // Pairing.
-        const val MATCHING = "Matching the audiobook to the book…"
         const val READING_BOOK = "Reading the book…"
         fun place(n: Int, of: Int): String = "Place $n of $of"
-        fun cardLine(n: Int, of: Int, doing: String): String = "${place(n, of)} · $doing"
-        const val BUSY = "Libri is pairing another book now."
-        /** Said when a jump or a new pairing is asked for while Libri still looks for a pair's last places. */
-        const val FINISHING = "Libri is still finishing this pairing. Try again in a moment."
-        const val DOING_VOICE = "Reading the book aloud"
-        const val DOING_SOUND = "Listening to the audiobook"
-        const val DOING_LAYING = "Comparing the two"
-        fun doing(what: String, seconds: Long): String = "%s · %d:%02d".format(Locale.US, what, seconds / 60, seconds % 60)
-        const val PAIRED = "Paired"
-        /** The pairing card's line from the third place found, while Libri looks for the last places. */
-        const val PAIRED_FINISHING = "Paired. Finding the last places…"
-        /** Said by TalkBack on a paired audiobook's cover. */
-        const val PAIRED_SAID = "paired with its book"
         const val REFUSED = "Libri can't match this audiobook to this book."
-        const val REFUSED_NONE = "Nothing in this audiobook matched the book. It may be another edition or another book."
-        /** The recording is far too short to be the whole book read: said before any matching, which could not work. */
-        const val PART_OF_BOOK = "This audiobook is much shorter than the book, so it reads only part of it. Libri pairs a book with a reading of all of it."
-        fun refusedSome(found: Int): String = "Only $found of the 3 places needed matched. The audiobook may be abridged or " +
-            "have music under the voice."
-        /** A pairing that failed (an error, an unreadable file), not one that found no match. */
-        const val WENT_WRONG = "Something went wrong while matching. Try again."
-        /** Stopped at its minute with fewer than three places; the next try goes on from there. */
-        const val OUT_OF_TIME = "Couldn't match them in three minutes. Try again, and Libri goes on from where it stopped."
         /** Cut off by the window being made again (display or font size changed). */
         const val STOPPED = "Matching stopped. Try again."
-        fun noVoice(language: String): String = "This needs an offline voice for $language, and this phone has none."
-        const val OPEN_VOICE_SETTINGS = "Voice settings"
-        const val NO_VOICE_SETTINGS = "This phone has no screen for its voices."
-        const val CLOSE = "Close"
-        const val MATCH_AGAIN_ASK = "The book, the audiobook or the voice has changed since they were matched. Match them again?"
-        const val MATCH_AGAIN = "Match again"
 
-        // A jump.
-        const val FINDING = "Finding this place…"
-        // A jump that found nothing: what to try instead (misses come in stretches, so a little further on often works).
-        const val NOT_FOUND_PAGE = "Couldn't find this page. Turn the page and try again."
-        const val NOT_FOUND_SENTENCE = "Couldn't find this sentence. Pick another, a little further on."
-        const val NOT_FOUND_HEARD = "Couldn't find this place. Let it play a little longer, then try again."
-        const val NOT_FOUND_LISTENED = "Couldn't find where you listened. Play a little further, then try again."
-        const val NOT_FOUND_READ = "Couldn't find where you read. Turn a page or two in the book, then try again."
-    }
-
-    /** The Sync log's lines for each pairing and jump: counts, seconds and fits, never the book's text. */
-    object SyncLog {
-        const val SYNC_PAIRING = "Pairing"
-        const val SYNC_TO_AUDIO = "To the audiobook"
-        const val SYNC_TO_BOOK = "To the book"
-        fun syncEntry(way: String, found: Boolean, fit: Double, wide: String, voiceMinutes: Double): String =
-            "$way: ${if (found) "found" else "not found"}" + (if (!fit.isNaN()) ", fit %.2f".format(Locale.US, fit) else "") +
-                (if (wide.isNotEmpty()) ", $wide" else "") + ", %.1f voice minutes".format(Locale.US, voiceMinutes)
-        fun syncSeconds(voice: Double, decoding: Double, laying: Double, all: Double): String =
-            "  voice %.2f s, decoding %.2f s, features and laying-over %.2f s; all %.2f s".format(Locale.US, voice, decoding, laying, all)
-        fun syncSpan(seconds: Double): String = "searched %.0f s each side".format(Locale.US, seconds)
-        fun syncToAudioNote(agree: Int, far: Boolean, mirrored: Boolean = false): String = "other windows agreeing: $agree" +
-            (if (far) "; found far from its guess" else "") + (if (mirrored) "; its own window did not fit, read from a window beside it" else "")
-        fun syncToBookNote(agree: Int, minutes: Int): String = "other windows agreeing: $agree; voice minutes read: $minutes"
-        /** A second of the audiobook as h:mm:ss. */
-        fun syncClock(seconds: Double): String {
-            val t = maxOf(0L, Math.round(seconds))
-            return "%d:%02d:%02d".format(Locale.US, t / 3600, t % 3600 / 60, t % 60)
-        }
-        fun syncFromBook(character: Double, percent: Double, guess: Double): String =
-            "from character %,.0f (%.1f%% of the book), guessed at %s".format(Locale.US, character, percent, syncClock(guess))
-        fun syncFromAudio(seconds: Double, character: Double, percent: Double): String =
-            "from %s, guessed at character %,.0f (%.1f%% of the book)".format(Locale.US, syncClock(seconds), character, percent)
-        fun syncLandedInAudio(seconds: Double): String = "landed at ${syncClock(seconds)}"
-        fun syncLandedInBook(character: Double, percent: Double): String = "landed at character %,.0f (%.1f%% of the book)".format(Locale.US, character, percent)
-        /** Why a jump found nothing: the step that refused it, and the best fit against the bar. */
-        fun syncMissed(why: libri.core.sync.Search.Miss, bar: Double, best: Double, last: Double): String {
-            val step = when (why) {
-                libri.core.sync.Search.Miss.OUTSIDE -> "the place guessed is at the sound's very start or end"
-                libri.core.sync.Search.Miss.NO_FIT -> "no window fit"
-                libri.core.sync.Search.Miss.MOVED_OFF -> "a window fit, but not over the sentence; laid where the sentence should be, it fit %.2f".format(Locale.US, last)
-                libri.core.sync.Search.Miss.UNSETTLED -> "the sentence's start did not settle (the last fit %.2f)".format(Locale.US, last)
-                libri.core.sync.Search.Miss.FAR_ALONE -> "found far from its guess, and no window beside it agreed"
-                libri.core.sync.Search.Miss.ADRIFT -> "the window at that second did not fit, and the best ones led nowhere"
-                libri.core.sync.Search.Miss.PAST_TEXT -> "the place guessed is outside the part of the book read for the jump"
-            }
-            val fit = if (best.isNaN()) "no window laid in full" else "best fit %.2f, believed under %.2f".format(Locale.US, best, bar)
-            return "$step; $fit"
-        }
-        fun syncPairingNote(found: Int, of: Int, alpha: Double, sentences: Int): String = "places found $found of $of, bands %.1f, %d sentences".format(Locale.US, alpha, sentences)
-        fun syncPairedAtMinute(found: Int, of: Int, alpha: Double, sentences: Int): String =
-            "accepted when its three minutes were up: places found $found of $of, bands %.1f, %d sentences".format(Locale.US, alpha, sentences)
-        /** The entry's own seconds are its end's. */
-        fun syncAnswered(seconds: Double, alpha: Double, end: String): String =
-            "answered at the third place after %.2f s, bands %.1f; its end: %s".format(Locale.US, seconds, alpha, end)
-        fun syncAnsweredThenStopped(seconds: Double, alpha: Double, places: Int, of: Int, why: String): String =
-            "answered at the third place after %.2f s; the search behind it stopped (%s): the pair stands as kept then, places found %d of %d, bands %.1f"
-                .format(Locale.US, seconds, why, places, of, alpha)
-        const val SYNC_BEHIND_CALLED_OFF = "called off, or Libri's window went"
-        const val SYNC_END_UNSAVED = "its end could not be saved"
-        const val SYNC_ANSWER_UNSAVED = "the pair found at the third place could not be saved"
-        fun syncAnsweredThenUnpaired(seconds: Double, alpha: Double, end: String): String =
-            "answered at the third place after %.2f s, bands %.1f; unpaired or removed before its end (%s)".format(Locale.US, seconds, alpha, end)
-        fun syncOutOfTime(found: Int, of: Int, alpha: Double, looks: Int, sentences: Int): String =
-            "out of time at three minutes: places found $found of $of, bands %.1f, %d of the first place's looks finished, %d sentences".format(Locale.US, alpha, looks, sentences)
-        fun syncNoFurther(outOfTime: String): String = "$outOfTime; no further than the try before it, so it ends as can't match"
-        const val SYNC_OUT_OF_TIME_EARLY = "out of time at three minutes, before the search began"
-        fun syncLastBand(alpha: Double): String = "  bands %.1f tried first: this voice's last pairing ended with it".format(Locale.US, alpha)
-        fun syncWentOn(places: Int, alpha: Double, looks: Int): String =
-            "  went on from the try before: %d %s kept, bands %.1f, %d of the first place's looks finished".format(Locale.US, places, if (places == 1) "place" else "places", alpha, looks)
-        fun syncChapters(aimed: Boolean, marks: Int, sections: Int): String =
-            (if (aimed) "  aimed by chapters" else "  not aimed by chapters") + ": $marks marks or files against $sections sections, " +
-                (if (aimed) "trusted" else "not trusted")
-        private fun syncWidth(seconds: Double): String = if (seconds < 60) "%.0f s".format(Locale.US, seconds) else "%.0f min".format(Locale.US, seconds / 60)
-        private fun syncWhy(why: libri.core.sync.Search.Miss): String = when (why) {
-            libri.core.sync.Search.Miss.OUTSIDE -> "at the sound's very start or end"
-            libri.core.sync.Search.Miss.NO_FIT -> "no window fit"
-            libri.core.sync.Search.Miss.MOVED_OFF -> "a window fit, not over the sentence"
-            libri.core.sync.Search.Miss.UNSETTLED -> "the sentence's start did not settle"
-            libri.core.sync.Search.Miss.FAR_ALONE -> "far from its guess, and alone"
-            libri.core.sync.Search.Miss.ADRIFT -> "led nowhere"
-            libri.core.sync.Search.Miss.PAST_TEXT -> "outside the part of the book read"
-        }
-        /** One look of a pairing. `other`: the character of another sentence of the minute it was found on (NaN: its own). */
-        fun syncTry(percent: Double, span: Double, alpha: Double, why: libri.core.sync.Search.Miss?, best: Double, off: Double, other: Double = Double.NaN): String =
-            "  at %.0f%%, %s each side, bands %.1f: %s".format(Locale.US, percent, syncWidth(span), alpha, if (why == null) "found" else syncWhy(why)) +
-                (if (other.isNaN()) "" else " on another sentence of its minute, character %,.0f".format(Locale.US, other)) +
-                (if (best.isNaN()) "" else "; best fit %.2f, %+.0f s from the guess".format(Locale.US, best, off))
-        fun syncUnordered(percent: Double, character: Double, seconds: Double): String =
-            "  at %.0f%%: found at character %,.0f, %s, against the order of the places found before it: not kept".format(Locale.US, percent, character, syncClock(seconds))
-        fun syncSoundFile(file: Int, mime: String, rate: Int, channels: Int, media3: Boolean, asked: Double, given: Double, seekMs: Long): String =
-            "  sound, file ${file + 1}: $mime, $rate Hz, $channels ${if (channels == 1) "channel" else "channels"}, " +
-                (if (media3) "Media3's reader" else "the phone's reader") + "; %.0f s asked, %.0f s given; slowest seek %d ms".format(Locale.US, asked, given, seekMs)
-        fun syncVoices(names: List<String>, fits: List<Double>, kept: Int): String =
-            "  the voices at the first place: " + names.indices.joinToString { k ->
-                val f = fits.getOrNull(k) ?: Double.NaN
-                if (f.isNaN()) "${names[k]} read nothing" else "%s %.2f".format(Locale.US, names[k], f)
-            } + "; went on with ${names.getOrElse(kept) { "?" }}"
-        fun syncVoiceMap(learned: Boolean, bar: Double): String =
-            if (learned) "  voice map learned at the first place; places believed under %.3f after it".format(Locale.US, bar) else "  no voice map learned"
-        fun syncVoiceLine(name: String, read: Int, blank: Int, tooLong: Int, failed: Int, timedOut: Int, perSecond: Double): String =
-            "  voice $name: $read sentences read, $blank blank, $tooLong too long, $failed failed, $timedOut timed out" +
-                (if (perSecond > 0) "; %.0f characters a second".format(Locale.US, perSecond) else "")
-        fun syncPartOfBook(perSecond: Double): String =
-            "  not matched: %.0f characters a second of the audiobook, so it reads only part of the book".format(Locale.US, perSecond)
-        fun syncBookLine(sentences: Int, chars: Long, notes: Long, perSecond: Double): String =
-            "  book: %,d sentences, %,d characters, %,d left out as notes; %.1f characters a second of the audiobook".format(Locale.US, sentences, chars, notes, perSecond)
-        fun syncLeftScreen(times: Int, at: List<Double>): String = when (times) {
-            0 -> "  Libri stayed on the screen"
-            1 -> "  Libri left the screen once meanwhile"
-            else -> "  Libri left the screen $times times meanwhile"
-        } + (if (at.isEmpty()) "" else ", " + at.joinToString(", ") { "%.0f s".format(Locale.US, it) } + " into its minute")
-        /** How many times the pairing's card was placed: a handful is right, hundreds would be a loop. */
-        fun syncCardPlaced(times: Int): String = if (times == 1) "  the card was placed once" else "  the card was placed $times times"
-        const val SYNC_BOOK_UNREAD = "the book could not be opened"
-        const val SYNC_NO_MEMORY = "not enough memory"
-        const val SYNC_VOICE_STOPPED = "the voice stopped answering"
-        const val SYNC_NO_PLACE = "the place names no sentence of the book"
-        const val SYNC_DIFFERS_BOOK = "match again: the book's file is not the one matched"
-        const val SYNC_DIFFERS_AUDIO = "match again: the audiobook's files are not the ones matched"
-        fun syncDiffersVoice(was: String, now: String): String = "match again: matched with the voice $was, the phone now gives $now"
-        fun syncDiffersSections(was: Int, now: Int): String = "match again: the book has $now sections, it had $was"
-        fun syncDiffersSection(section: Int, was: Int, now: Int): String =
-            "match again: section ${section + 1} has %,d characters, it had %,d".format(Locale.US, now, was)
-        const val SYNC_OUT_OF_ORDER = "the place found runs against the order of the places known: gone to, not kept with the pair"
-        fun syncNoVoice(language: String): String = "no offline voice for the language $language"
-        fun syncLengthsUnmeasured(files: List<Int>): String =
-            "the length of " + (if (files.size == 1) "file ${files[0]}" else "files ${files.joinToString(", ")}") + " could not be measured"
-        fun syncLengthsUnknown(files: List<Int>): String =
-            "match again: the length of " + (if (files.size == 1) "file ${files[0]}" else "files ${files.joinToString(", ")}") + " is not known"
-        fun syncFewSentences(n: Int): String = "only $n sentences"
-        fun syncCancelled(place: Int, of: Int, alpha: Double): String =
-            if (place == 0) "cancelled before the matching began" else "cancelled at place $place of $of, bands %.1f".format(Locale.US, alpha)
-        fun syncFailed(what: String, why: String): String = "$what: $why"
     }
 
     /** Reading a PDF or a comic. */
@@ -581,31 +398,14 @@ object Strings {
         const val GO = "Go to the note"
     }
 
-    /** Run Libri Run in the player's cover: what TalkBack says of it. */
-    object Game {
-        const val NAME = "Run Libri Run"
-        const val BACK = "Back to the cover"
-        private fun grouped(n: Int): String = String.format(Locale.US, "%,d", n)
-        fun ready(best: Int): String = "Run Libri Run. Best ${grouped(best)}. Tap to start."
-        fun over(score: Int, best: Int): String = "Run Libri Run. Score ${grouped(score)}, best ${grouped(best)}. Tap to run again."
-        fun running(score: Int, best: Int): String = "Run Libri Run. Score ${grouped(score)}, best ${grouped(best)}. Tap to jump."
-        const val PLAY = "Play Run Libri Run"
-        const val JUMP = "Jump"
-    }
-
     /** The Listen shelf. */
     object Listen {
-        /** The empty Listen shelf's first key. */
-        const val ADD_ONE = "Add an audiobook"
         const val ADD = "Add audiobooks"
         const val ADD_FOLDER = "Add a folder"
         const val RESCAN = "Rescan folders"
         const val LOOKING_IN_FOLDERS = "Looking through your folders…"
-        const val READING_FOLDER = "Reading the folder…"
         const val NO_MATCH = "No audiobooks match your search."
         const val NONE = "No audiobooks."
-        const val PICK_AUDIO = "Pick audio files (M4B, MP3, M4A, AAC, OGG, Opus, FLAC or WAV)"
-        const val SPLIT = "Audiobooks in one folder are now listed one by one"
         const val NOTHING_NEW = "Nothing new in your folders"
         fun foundNew(n: Int): String = if (n == 1) "Found 1 new file" else "Found $n new files"
         /** Not the same as finding nothing new. */
@@ -613,11 +413,8 @@ object Strings {
         const val REMOVE = "Remove from library"
         const val REMOVED = "Removed from your library. Its files stay."
         fun removed(n: Int): String = if (n == 1) REMOVED else "$n audiobooks removed. Their files stay."
-        const val MARK_FINISHED = "Mark as finished"
-        const val MARK_UNFINISHED = "Mark as not finished"
         fun added(n: Int): String = if (n == 1) "1 audiobook added" else "$n audiobooks added"
         const val FOLDER_EMPTY = "Folder added. No audiobooks in it yet: they come in when you put some there."
-        fun addedOne(title: String): String = "Added $title"
         fun audiobooks(n: Int): String = if (n == 1) "1 audiobook" else "$n audiobooks"
     }
 
@@ -625,54 +422,19 @@ object Strings {
     object Player {
         const val BACK = "Back to the library"
         const val MORE = "More"
-        const val PLAY = "Play"
-        const val PAUSE = "Pause"
-        const val PREVIOUS_CHAPTER = "Previous chapter"
-        const val NEXT_CHAPTER = "Next chapter"
-        const val CONTENTS_LONG = "Chapters and bookmarks"
-        const val SLEEP_LONG = "Sleep timer"
-        const val SPEED_LONG = "Playback speed"
-        const val SLOWER = "A tenth slower"
-        const val FASTER = "A tenth faster"
-        /** The speed sheet's key back to normal speed, where the Light sheet has its Auto. */
-        const val NORMAL_SPEED = "Normal speed"
         const val BOOKMARK = "Bookmark"
-        const val BOOKMARK_LONG = "Bookmark this moment"
-        const val BOOKMARK_ADDED = "Bookmark added"
-        const val BOOKMARK_REMOVED = "Bookmark removed"
-        const val CHAPTER_END = "Chapter end"
         /** In place of how far through, once the audiobook was heard to its end. */
         const val FINISHED = "Finished"
         const val POSITION = "Position in chapter"
-        /** Under the chapter in the player's box: "12.5% · 13h 29 left" (the share set bold). */
-        fun throughBook(share: String, left: String): String = "$share · $left left"
-        /** The chapter line, to TalkBack. */
-        fun chapterLineSaid(chapter: String, through: String): String =
-            if (through.isEmpty()) "$chapter: chapters and bookmarks" else "$chapter, $through: chapters and bookmarks"
-        /** A tool of the foot with its value, to TalkBack: "Playback speed: 1.5×", "Sleep timer: 12:30". */
-        fun toolSaid(tool: String, value: String): String = "$tool: $value"
         const val GONE = "This audiobook is no longer in the library. Add it again under Listen."
         const val DAMAGED = "This audiobook would not play. Its file may be damaged: try another copy of it."
         fun damaged(name: String): String = "$name would not play. The file may be damaged: try another copy of it."
-        /** A file of a kind this phone cannot play: not called damaged. */
-        fun cannotPlay(name: String): String = "This phone cannot play $name: its kind of sound file is not one Android here knows. Convert it to MP3 or M4B to listen."
-        const val NOT_LOADED = "This audiobook could not be loaded. Close the player and try again."
         const val CANNOT_OPEN = "Libri cannot open this audiobook"
-        fun cannotOpen(one: Boolean, inFolder: Boolean): String = when {
-            one && inFolder -> "Android no longer lets Libri read its file, or it was moved. Choose the folder again to go on listening."
-            one -> "Android no longer lets Libri read its file, or it was moved. Choose the file again to go on listening."
-            inFolder -> "Android no longer lets Libri read its files, or they were moved. Choose the folder again to go on listening."
-            else -> "Android no longer lets Libri read its files, or they were moved. Choose the file again to go on listening."
-        }
         fun chooseAgain(inFolder: Boolean): String = if (inFolder) "Choose the folder" else "Choose the file"
-        fun notThere(inFolder: Boolean): String = if (inFolder) "Its files are not in that folder" else "That is not its file"
         const val NOT_NOW = "Not now"
         fun chapterOf(n: Int, of: Int): String = "Chapter $n of $of"
         /** The way back after a chapter key or a slide: "Back to Ch. 12 · 4:31". */
         fun backTo(chapter: Int, time: String): String = "Back to Ch. $chapter · $time"
-        /** Where fewer words fit over the cover. */
-        fun backToChapter(chapter: Int): String = "Back to Ch. $chapter"
-        fun backToSpoken(chapter: Int, of: Int, time: String): String = "Back to chapter $chapter of $of, $time"
         /** The way back's ×, to TalkBack. */
         const val BACK_CLOSE = "Close"
         fun readBy(narrator: String): String = "Read by $narrator"
@@ -680,21 +442,9 @@ object Strings {
         const val BOOKMARKS = "Bookmarks"
         const val NO_BOOKMARKS = "No bookmarks yet"
         const val DELETE_BOOKMARK = "Delete bookmark"
-        const val END_OF_CHAPTER = "End of chapter"
-        const val SLEEP_OFF = "Sleep timer off"
-        const val TURN_OFF = "Turn the timer off"
-        const val STOPS_AT_CHAPTER_END = "Stops at the end of this chapter"
-        fun stopsIn(minutes: Int): String = if (minutes == 60) "Stops in an hour" else if (minutes == 1) "Stops in a minute" else "Stops in $minutes minutes"
-        fun minutesShort(minutes: Int): String = "${minutes}m"
-        fun timeLeft(time: String): String = "$time left"
-        /** What TalkBack says of minus and plus (a hold is not TalkBack's). */
-        const val BACK_10_SPOKEN = "Back 10 seconds"
-        const val AHEAD_10_SPOKEN = "Forward 10 seconds"
         /** Said when a file stops the player while the player screen is not open. */
         fun stopped(title: String): String =
             if (title.isEmpty()) "The audiobook stopped: one of its files could not be played." else "$title stopped: one of its files could not be played."
-        fun fileGone(name: String): String = "$name is no longer on the phone. It may have been deleted or moved."
-        const val PLAY_NEXT_FILE = "Play the next file"
         // The three dots
         const val BOOK_DETAILS = "Book details"
         const val SHARE = "Share the audiobook"
@@ -703,10 +453,6 @@ object Strings {
         const val MARKED_UNFINISHED = "Marked as not finished"
         fun files(n: Int): String = if (n == 1) "1 file" else "$n files"
         fun heardPercent(n: Int): String = "$n% heard"
-        /** The drawer's line under the title: "Read by J. Hays · 24% heard". */
-        fun heardSoFar(who: String, percent: Int): String = if (who.isEmpty()) heardPercent(percent) else "$who · ${heardPercent(percent)}"
-        /** The drawer's track, to TalkBack. */
-        const val HEARD_SO_FAR = "How far through the audiobook"
         fun length(time: String): String = "$time long"
     }
 
@@ -740,7 +486,6 @@ object Strings {
         const val REPORT_STEPS = "Last steps (oldest first)"
         const val REPORT_NONE = "(none)"
         const val REPORT_CRASH = "Last crash"
-        const val REPORT_SYNC = "Sync log (newest first)"
         /** How Libri last closed, when Android's record shows a bad end the crash log cannot see. */
         const val LAST_CLOSE = "Last close"
         const val EXIT_MEMORY = "Android ended it for memory"
@@ -813,9 +558,6 @@ object Strings {
         const val ADD_FILES = "Add files"
         const val RESCAN = "Rescan"
         const val NOT_LOOKED = "Not looked yet"
-        const val SHOW_ON_SHELF = "Show on the shelf"
-        const val SHELF_BOOKS = "Books"
-        const val SHELF_AUDIOBOOKS = "Audiobooks"
         const val REMOVE_FOLDER = "Remove this folder?"
         const val FOLDER_REMOVED = "Folder removed"
         const val FOLDER_NOT_REMOVED = "The folder could not be let go of"
@@ -936,7 +678,7 @@ object Strings {
         fun change(words: String): String = "•  $words"
         const val LICENSE_TEXTS = "License texts"
         const val NOTICES = "Third-party notices"
-        const val NOTICES_TEXT = "Kotlin, Media3 and the open-source libraries they and ML Kit bring " +
+        const val NOTICES_TEXT = "Kotlin and the open-source libraries ML Kit brings " +
             "(AndroidX, Guava, OkHttp, Okio, Firebase's components and Google's datatransport) under the Apache License 2.0. " +
             "ML Kit and Google Play services under Google's terms. The fonts and icons under their own licenses above. Libri itself is MIT."
         const val NOT_READ = "This text could not be read. Reinstall Libri to bring it back."
@@ -949,8 +691,6 @@ object Strings {
         const val PRIVACY_TRANSLATE_TEXT = "On your phone. Google’s ML Kit fetches each language once and sends no words."
         const val PRIVACY_SCANS = "Scanned PDFs"
         const val PRIVACY_SCANS_TEXT = "Read on your phone, with Google's ML Kit. Nothing is sent."
-        const val PRIVACY_LISTEN = "Read and listen"
-        const val PRIVACY_LISTEN_TEXT = "Matched on your phone. Nothing is sent."
         const val PRIVACY_FILES = "Sharing"
         const val PRIVACY_FILES_TEXT = "Files leave only when you share them."
         const val PRIVACY_SMALL = "Links open in your browser. Check for updates asks GitHub, only when you tap it."
@@ -1205,10 +945,15 @@ object Strings {
     /** About › What's new: each release's changes, the latest first. */
     object WhatsNew {
         val RELEASES: List<Pair<String, List<String>>> = listOf(
+            "This build" to listOf(
+                "A PDF reads as a book: its columns become one, and its tables, formulas and figures stay as pictures.",
+                "Scanned PDFs are read on the phone, only the pages near yours.",
+                "A zip of pictures opens as a comic, with three pages ready each way.",
+                "Libri is in the share list for books.",
+                "For reading only: audiobooks were taken out.",
+            ),
             "First public release" to listOf(
                 "Reads EPUB, FB2, MOBI, PDF and comics; books are typeset by Libri itself, in ink on paper.",
-                "Plays audiobooks, with chapters, bookmarks, speed and a sleep timer.",
-                "Read and listen: pair a book with its audiobook and go from one to the other at the same place.",
                 "Highlights, bookmarks, search, a dictionary and translation.",
                 "Your library: folders kept up to date, sort and filter, reading statistics.",
                 "No account, no ads, no tracking: your books stay on your phone.",

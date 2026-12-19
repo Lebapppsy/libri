@@ -50,6 +50,8 @@ all: `PaperPainter` draws them on the phone. All of them are Libri's own work, u
 
 ## What Media3 and ML Kit bring with them
 
+**This fork has no audiobook player: the three Media3 libraries below are no longer in the build, and what they bring is not shipped. The list has not been made again since.**
+
 The app names six libraries (`app/build.gradle.kts`): `media3-exoplayer`, `media3-session` and `media3-inspector`
 1.11.1, ML Kit's `translate` 17.0.3, `language-id` 17.0.6 and `text-recognition` 16.0.1 (added on 16 December 2026
 for reflow; the list below has not been made again since, and is to be before a release). They bring these with them (the release build's classpath

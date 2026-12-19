@@ -977,9 +977,6 @@ class Library(
         return position
     }
 
-    /** As [open] reads it, setting nothing. */
-    fun savedPosition(id: String): ReadingPosition? = parsePosition(storage.get(Storage.POSITIONS, id))
-
     fun savePosition(id: String, position: ReadingPosition) {
         storage.put(Storage.POSITIONS, id, positionFields(position))
         updateBook(id) { book ->

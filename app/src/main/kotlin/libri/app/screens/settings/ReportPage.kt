@@ -81,23 +81,11 @@ class ReportPage : SettingsPage(Strings.Settings.REPORT_PROBLEM) {
         fold(w.REPORT_STEPS, app.crash.recent().lines().takeLast(STEPS).joinToString("\n").ifBlank { w.REPORT_NONE })
         app.crash.last()?.let { fold(w.REPORT_CRASH, it) }
         LastExit.line?.let { fold(w.LAST_CLOSE, it) }
-        val sync = app.sync.log.all().take(SYNC_ENTRIES)
-        if (sync.isNotEmpty()) {
-            val l = Strings.SyncLog
-            fold(w.REPORT_SYNC, sync.joinToString("\n\n") { e ->
-                listOfNotNull(
-                    l.syncEntry(e.way, e.found, e.fit, e.wide, e.voiceMinutes),
-                    l.syncSeconds(e.voiceS, e.decodingS, e.layingS, e.allS),
-                    e.note.takeIf { it.isNotEmpty() }?.let { "  $it" },
-                ).plus(e.lines).joinToString("\n")
-            })
-        }
         return b.toString()
     }
 
     private companion object {
         /** The last steps and the Sync log's newest entries the report holds. */
         const val STEPS = 80
-        const val SYNC_ENTRIES = 10
     }
 }

@@ -26,4 +26,4 @@ interface SystemControls {
 }
 
 /** Everything that is the phone's, behind small interfaces. */
-class Platform(val files: Files, val audio: Audio, val storage: Storage, val system: SystemControls)
+class Platform(val files: Files, val storage: Storage, val system: SystemControls)

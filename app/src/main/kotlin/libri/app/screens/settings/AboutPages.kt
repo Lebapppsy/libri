@@ -268,7 +268,6 @@ class PrivacyPage : SettingsPage(Strings.Settings.PRIVACY) {
         point(context, Icon.Search, w.PRIVACY_WORDS, w.PRIVACY_WORDS_TEXT)
         point(context, Icon.Translate, w.PRIVACY_TRANSLATE, w.PRIVACY_TRANSLATE_TEXT)
         point(context, Icon.Text, w.PRIVACY_SCANS, w.PRIVACY_SCANS_TEXT)
-        point(context, Icon.Listen, w.PRIVACY_LISTEN, w.PRIVACY_LISTEN_TEXT)
         point(context, Icon.Share, w.PRIVACY_FILES, w.PRIVACY_FILES_TEXT)
         add(Label(context, Tokens.SMALL, muted = true).apply { text = w.PRIVACY_SMALL }, Tokens.S6)
     }

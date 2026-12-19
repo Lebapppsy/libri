@@ -2,24 +2,15 @@
 <!-- INTERNET is for two things the reader asks for: a word looked up in Dexonline or Wiktionary, and
      translation, whose languages ML Kit fetches from Google (ML Kit also reaches Google on its own while it is
      used: see below). Nothing else of Libri's uses the network.
-     FOREGROUND_SERVICE is for the audiobook player only. Its notification is the media session's, which Android
-     shows without the notification permission, and Libri posts no other: POST_NOTIFICATIONS is not asked for. -->
+     This build has no audiobook player: no service, and no permission but the network's. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- The phone's translator app, for "Open in translator" (NB6): from Android 11 an app sees only what it names here.
-         The phone's text-to-speech engines, for reading and listening at one place: Google's engine is seen without this,
-         but a phone's own maker's engine may not be. Seeing an engine sends nothing anywhere; only offline voices are used. -->
+    <!-- The phone's translator app, for "Open in translator" (NB6): from Android 11 an app sees only what it names here. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TRANSLATE" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -34,9 +25,8 @@
         android:supportsRtl="false"
         android:enableOnBackInvokedCallback="true"
         android:largeHeap="true">
-        <!-- The large heap: an audiobook Android's own extractor cannot read is read through Media3's, which keeps every
-             frame's offset, size, time and flags in memory; for a 25-hour book some 125 MB, beside what matching holds,
-             more than a 192 MB heap takes. -->
+        <!-- The large heap was asked for the audiobook player, which this build does not have; kept, as a large PDF's
+             objects and a comic's pictures being decoded were only ever run with it. -->
         <!-- Not mirrored for right-to-left phones until the kit mirrors itself: claimed, it put the selection keys and the
              footnote card far from their words and the drawer on the wrong side (B35). Books in right-to-left scripts are
              set by the engine as they are. -->
@@ -120,29 +110,6 @@
                 <data android:mimeType="application/vnd.amazon.ebook" />
             </intent-filter>
         </activity>
-
-        <!-- The audiobook player, a MediaSessionService that the system's media controls, the lock screen and a headset's
-             buttons reach, in the foreground while it plays. Exported, as such a service must be for them to reach it;
-             Media3 checks who may control it (ExportedService). -->
-        <service
-            android:name="libri.app.audio.PlaybackService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback"
-            tools:ignore="ExportedService">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
-
-        <!-- A headset's or the system's play after Libri was closed: Media3's receiver starts the player again, which
-             plays on the audiobook last played where it was left (PlaybackService.onPlaybackResumption). -->
-        <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </receiver>
 
         <!-- Hands a share picture or a backup to another app. Our own; replaces AndroidX FileProvider. -->
         <provider

@@ -493,11 +493,6 @@ class MainActivity : Activity() {
     /** The place last asked for the docked card by [dockOver] (width, gravity, margins), before its panel grew them. */
     private var dockAsked: List<Int>? = null
 
-    /** Takes `view` away if it is the docked card still. */
-    fun undock(view: View) {
-        if (docked === view) dock(null)
-    }
-
     private var docked: View? = null
 
     /** The frame the screens stand in: kept out of TalkBack's reach while a sheet is open (Sheets). */

@@ -5,7 +5,7 @@ Thank you for looking. A few rules hold for every change, and they are never bro
 1. **MIT, written here.** Everything in the repository is written for Libri, under its MIT license.
 2. **Nothing copied.** No code copied or translated from another project, not even a snippet from an answer site.
    Reading other projects for ideas is fine.
-3. **Two dependencies.** Media3 and ML Kit, and no others. `engine` and `core` have none and stay pure Kotlin.
+3. **One dependency.** ML Kit, and no others (upstream Libri has Media3 too, for the audiobooks this fork leaves out). `engine` and `core` have none and stay pure Kotlin.
 4. **Nothing leaves the phone unasked.** No account, no tracking, no analytics, no crash reporting; the network only
    for the four uses About › Privacy names.
 5. **No real books.** Tests build their books in code. No book, audiobook or dictionary file goes in the repository.

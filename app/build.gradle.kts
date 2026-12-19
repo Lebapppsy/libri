@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// The Android app. Besides the two pure modules beside it, its only dependencies are Media3 and ML Kit. Android Gradle
+// The Android app. Besides the two pure modules beside it, its only dependency is ML Kit. Android Gradle
 // Plugin 9 compiles Kotlin itself; if this build asks for the Kotlin Android plugin instead, add
 // it here and in the root file.
 plugins { id("com.android.application") }
@@ -90,14 +90,8 @@ android {
 dependencies {
     implementation(project(":engine"))
     implementation(project(":core"))
-    // The only two dependencies (decided 2026-11-28), at the versions today's app builds with
-    // (android/app/build.gradle.kts): Media3 plays audiobooks, ML Kit translates (and tells a passage's language).
-    val media3 = "1.11.1"
-    implementation("androidx.media3:media3-exoplayer:$media3")
-    implementation("androidx.media3:media3-session:$media3")
-    // Its extractor, for reading and listening at one place: an audiobook the phone's own extractor finds no sound in
-    // (one with its cover kept as a picture track) is read through Media3's instead.
-    implementation("androidx.media3:media3-inspector:$media3")
+    // The only dependency: ML Kit translates (and tells a passage's language). Media3 went with the audiobook player,
+    // which this build does not have.
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")
     // ML Kit's text recognizer, its model in the app (nothing downloaded): a scanned PDF's pages are read on the phone

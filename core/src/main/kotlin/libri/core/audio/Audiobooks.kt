@@ -19,15 +19,11 @@ import libri.core.platform.Storage
 import libri.core.stats.parseReview
 import libri.core.stats.reviewFields
 import libri.core.util.Hash
-import libri.core.util.JS_SPACE
-import libri.core.util.jsTrim
 import libri.core.util.keepUnknown
 import libri.core.util.keyedQueue
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.text.Collator
-import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -37,8 +33,6 @@ import kotlin.math.min
  * bookmarks are in the `bookmarks` store under "audio:<id>:". Every call blocks: call off the main thread.
  */
 
-/** The record's field for its playing speed: not one of AudiobookRecord's, carried through changes. */
-private const val SPEED = "speed"
 /** Settings' key for the audio folders added with nothing in them. */
 private const val KEPT_FOLDERS = "audioFoldersKept"
 /** Every record field this version writes or drops on purpose; any other (a later version's, or SPEED) is kept. */
@@ -50,11 +44,6 @@ private val AUDIOBOOK_FIELDS = setOf(
 /** Loose files whose album tags are read to tell books apart; beyond this, one book. */
 private const val MAX_TAG_READS = 60
 private const val MAX_TAG_BYTES = 8 * 1024 * 1024
-
-/** How far the player's length for a file may differ from the one kept before it replaces it (ms). */
-private const val LENGTH_SLACK_MS = 1000L
-
-fun isAudioName(name: String): Boolean = name.substring(name.lastIndexOf('.') + 1).lowercase() in AUDIO_EXTENSIONS
 
 data class Chapter(val title: String, val index: Int, val startMs: Long)
 
@@ -73,102 +62,6 @@ class PlannedAudiobook(
 )
 
 class AudioRefresh(val added: Int, val removed: Int, val fresh: List<PlannedAudiobook>)
-
-fun chaptersOf(tracks: List<AudioTrack>, marks: List<AudioMark>): List<Chapter> {
-    if (tracks.size == 1 && marks.isNotEmpty()) return marks.map { Chapter(it.title, 0, it.startMs) }
-    return tracks.mapIndexed { index, t -> Chapter(t.title, index, 0) }
-}
-
-fun chaptersOf(book: AudiobookRecord): List<Chapter> = chaptersOf(book.tracks, book.marks)
-
-private val PLAIN_CHAPTER = Regex(
-    "$JS_SPACE*(?:[cC][hH][aA][pP][tT][eE][rR]|[cC][hH]\\.?|[tT][rR][aA][cC][kK]|[pP][aA][rR][tT]|[cC][aA][pP][iI][tT][oO][lL][uU][lL]|" +
-        "[cC][aA][pP]\\.?|[kK][aA][pP][iI][tT][eE][lL]|[cC][hH][aA][pP][iI][tT][rR][eE]|[cC][aA][pP][iIíÍ][tT][uU][lL][oO])?$JS_SPACE*0*([0-9]+)$JS_SPACE*",
-)
-
-/** A chapter name that says no more than its number ("Chapter 9", "09", "Track 9", "Capitolul 9"). */
-fun isPlainChapterTitle(title: String, number: Int): Boolean {
-    val m = PLAIN_CHAPTER.matchEntire(title) ?: return false
-    return m.groupValues[1].toBigInteger() == number.toBigInteger()
-}
-
-private val TITLE_ONCE = Regex(
-    "(.+?)$JS_SPACE*(?::$JS_SPACE*|$JS_SPACE[-–—]$JS_SPACE*|\\($JS_SPACE*)(.+?)(?:,?$JS_SPACE*(?:[bB][oO][oO][kK]|[vV][oO][lL][uU][mM][eE]|[vV][oO][lL]\\.?|[pP][aA][rR][tT]|#)$JS_SPACE*[0-9]+)?$JS_SPACE*\\)?$JS_SPACE*",
-)
-private val NOT_LETTERS = Regex("[^\\p{L}\\p{N}]+")
-
-/** A title that repeats itself as its series ("The Hollows: The Hollows, Book 1") as the title once; others as they are. */
-fun titleOnce(title: String): String {
-    val m = TITLE_ONCE.matchEntire(jsTrim(title)) ?: return title
-    fun plain(s: String) = jsTrim(s.lowercase().replace(NOT_LETTERS, " "))
-    val a = m.groupValues[1]
-    val b = m.groupValues[2]
-    return if (a.isNotEmpty() && b.isNotEmpty() && plain(a) == plain(b)) jsTrim(a) else title
-}
-
-/** The place line in the player: "Ch. 9 of 72", with the chapter's name after it when it has a real one. */
-fun chapterLine(title: String, number: Int, count: Int): String {
-    val where = "Ch. $number of $count"
-    val name = jsTrim(title)
-    return if (name.isNotEmpty() && !isPlainChapterTitle(name, number)) "$where · $name" else where
-}
-
-/** The chapter playing at (file index, position): the last one that started before it. */
-fun currentChapter(chapters: List<Chapter>, index: Int, positionMs: Long): Int {
-    var current = 0
-    for ((i, c) in chapters.withIndex()) {
-        if (c.index < index || (c.index == index && c.startMs <= positionMs + 250)) current = i else break
-    }
-    return current
-}
-
-/** Where a chapter ends: the next chapter's start in the same file, or the file's end. */
-fun chapterEnd(chapters: List<Chapter>, i: Int, fileDurationMs: Long): Long {
-    val c = chapters.getOrNull(i)
-    val next = chapters.getOrNull(i + 1)
-    if (c != null && next?.index == c.index) return next.startMs
-    return fileDurationMs
-}
-
-/**
- * The seconds each chapter lasts, in order, for sync's Chapters. Sound before a single file's first mark is a piece of
- * its own, so the pieces count from the first second. Empty while a file's length is not known.
- */
-fun chapterSeconds(tracks: List<AudioTrack>, marks: List<AudioMark>): List<Double> {
-    if (tracks.any { it.durationMs <= 0 }) return emptyList()
-    val chapters = chaptersOf(tracks, marks)
-    val out = ArrayList<Double>()
-    val lead = chapters.firstOrNull()?.let { min(it.startMs, tracks[it.index].durationMs) } ?: 0L
-    if (lead > 0) out += lead / 1000.0
-    // A mark past its file's end lasts nothing, and the one before it ends with the file.
-    for ((i, c) in chapters.withIndex()) {
-        val whole = tracks[c.index].durationMs
-        out += max(0L, min(whole, chapterEnd(chapters, i, whole)) - c.startMs) / 1000.0
-    }
-    return out
-}
-
-/** Progress through the whole book from a position, using known file lengths. */
-fun progressAt(tracks: List<AudioTrack>, index: Int, positionMs: Long): Double {
-    val known = tracks.all { it.durationMs > 0 }
-    if (known) {
-        val total = tracks.sumOf { it.durationMs }
-        val before = tracks.take(max(0, index)).sumOf { it.durationMs }
-        return if (total > 0) min(1.0, (before + positionMs).toDouble() / total) else 0.0
-    }
-    val length = tracks.getOrNull(index)?.durationMs ?: 0L
-    val within = if (length > 0) positionMs.toDouble() / length else 0.0
-    return if (tracks.isNotEmpty()) min(1.0, (index + within) / tracks.size) else 0.0
-}
-
-/** "1:02:05" or "4:07". */
-fun formatTime(ms: Long): String {
-    val total = max(0L, floor(ms / 1000.0).toLong())
-    val h = total / 3600
-    val m = (total % 3600) / 60
-    val ss = (total % 60).toString().padStart(2, '0')
-    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$ss" else "$m:$ss"
-}
 
 private fun longOrNull(m: Map<*, *>, key: String): Long? = (m[key] as? Number)?.let { if (it is Double && it.isNaN()) null else it.toLong() }
 
@@ -335,15 +228,6 @@ class Audiobooks(
             if (next != null) storage.put(Storage.AUDIOBOOKS, id, keepUnknown(stored, next, AUDIOBOOK_FIELDS))
         }
     }
-
-    /** Keeps the playing speed (0.5× to 3×) with the record, so a backup or a player that lost its memory has it. */
-    fun saveSpeed(id: String, speed: Float) {
-        if (speed !in 0.5f..3f) return
-        update(id) { book -> audiobookFields(book).apply { put(SPEED, Math.round(speed * 100.0) / 100.0) } }
-    }
-
-    fun speedOf(id: String): Float? =
-        ((storage.get(Storage.AUDIOBOOKS, id) as? Map<*, *>)?.get(SPEED) as? Number)?.toFloat()?.takeIf { it in 0.5f..3f }
 
     /** The audiobooks on the shelf (missing and removed ones left out). */
     fun list(): List<AudiobookRecord> = listAll().filter { !it.missing && !it.removed }
@@ -724,38 +608,6 @@ class Audiobooks(
         return record
     }
 
-    /**
-     * Splits folder audiobooks stored without `planned` (each folder taken as one) into the several the folder holds,
-     * the one that was playing resuming where it was (`position`: the player's file index and ms). Returns how many split.
-     */
-    fun splitOldFolders(position: (id: String) -> Pair<Int, Long>?): Int {
-        var split = 0
-        for (old in list()) {
-            if (old.source.kind != "folder" || old.source.dir != null || old.planned || old.tracks.size < 2) continue
-            val folder = old.source.folder ?: continue
-            if (!canRead(folder.uri)) continue
-            val found = files.scan(folder, AUDIO_EXTENSIONS)
-            if (planFiles(found).size < 2) {
-                storage.put(Storage.AUDIOBOOKS, old.id, audiobookFields(old).apply { put("planned", true) })
-                continue
-            }
-            val saved = runCatching { position(old.id) }.getOrNull()
-            val playingUri = if (saved != null) old.tracks.getOrNull(saved.first)?.uri else null
-            removeRecords(old.id)
-            for (record in addFolder(folder)) {
-                val index = if (playingUri != null) record.tracks.indexOfFirst { it.uri == playingUri } else -1
-                if (saved != null && index >= 0) {
-                    storage.put(Storage.AUDIOBOOKS, record.id, audiobookFields(record).apply {
-                        put("resume", linkedMapOf("index" to index, "positionMs" to saved.second))
-                        put("opened", old.opened)
-                    })
-                }
-            }
-            split++
-        }
-        return split
-    }
-
     private fun readTag(ref: FileRef): Id3Info? = try {
         files.open(ref.uri)?.use { channel ->
             val head = readRange(channel, 0, ID3_HEADER_BYTES.toLong())
@@ -764,40 +616,6 @@ class Audiobooks(
         }
     } catch (e: Exception) {
         null
-    }
-
-    /** Records the listening position (the player also keeps its own) and learned file lengths. */
-    fun saveProgress(id: String, index: Int, positionMs: Long, durationMs: Long) {
-        update(id) { book ->
-            // The player's length replaces the kept one only past a second's difference: a millisecond's would change
-            // the pair's audio key (Pairs.audioKey) and ask for Match again.
-            val tracks = book.tracks.mapIndexed { i, t ->
-                if (i == index && durationMs > 0 && (t.durationMs <= 0 || abs(t.durationMs - durationMs) > LENGTH_SLACK_MS)) AudioTrack(t.uri, t.name, t.title, durationMs) else t
-            }
-            audiobookFields(book).apply {
-                put("tracks", trackFields(tracks))
-                put("opened", now())
-                put("progress", progressAt(tracks, index, positionMs))
-                // Kept so a backup brings the place back: the player's own memory goes with an uninstall.
-                put("resume", linkedMapOf("index" to index, "positionMs" to max(0L, positionMs)))
-                remove("startOver")
-            }
-        }
-    }
-
-    /** File lengths read from the files' headers (`durationOf`), kept for the files whose length was not known. */
-    fun learnDurations(id: String, durationOf: (uri: String) -> Long) {
-        val book = get(id) ?: return
-        if (book.tracks.all { it.durationMs > 0 }) return
-        val learned = book.tracks.map { t -> if (t.durationMs > 0) t.durationMs else runCatching { durationOf(t.uri) }.getOrDefault(-1L) }
-        update(id) { current ->
-            if (current.tracks.size != learned.size) return@update null
-            val tracks = current.tracks.mapIndexed { i, t -> if (t.durationMs <= 0 && learned[i] > 0) AudioTrack(t.uri, t.name, t.title, learned[i]) else t }
-            audiobookFields(current).apply {
-                put("tracks", trackFields(tracks))
-                if (current.resumeIndex >= 0 && current.opened != null) put("progress", progressAt(tracks, current.resumeIndex, current.resumePositionMs))
-            }
-        }
     }
 
     /** Told of an audiobook removed or taken off the shelf (its pair with a book goes), on the caller's thread. */

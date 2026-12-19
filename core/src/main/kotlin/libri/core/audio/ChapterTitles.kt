@@ -30,13 +30,3 @@ fun chapterTitleFromFileName(fileName: String): String {
     return title
 }
 
-/**
- * Whether a chapter title is only what a file's name left, a name made for machines rather than for reading: no space
- * in it, and a number still in the title ("countofmontecristo_001_dumas_64kb.mp3"). A player says "Chapter 1" there;
- * "01_The_Long_Road.mp3" keeps "The Long Road".
- */
-fun isFileNameLeftover(title: String, fileName: String): Boolean {
-    val base = fileName.substring(maxOf(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1)
-    val stem = base.replaceFirst(EXTENSION, "")
-    return !SPACES.containsMatchIn(stem) && DIGITS.containsMatchIn(title) && title == chapterTitleFromFileName(fileName)
-}

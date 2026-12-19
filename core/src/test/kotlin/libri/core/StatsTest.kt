@@ -5,7 +5,6 @@ import libri.core.platform.MemoryStorage
 import libri.core.platform.Storage
 import libri.core.stats.ACTIVE_MS
 import libri.core.stats.DayStats
-import libri.core.stats.Heard
 import libri.core.stats.ItemTime
 import libri.core.stats.MAX_PAGE_MS
 import libri.core.stats.Stats
@@ -20,7 +19,6 @@ import libri.core.stats.isActive
 import libri.core.stats.monthRecord
 import libri.core.stats.parseStats
 import libri.core.stats.rangeStats
-import libri.core.stats.shortLeft
 import libri.core.stats.statsJson
 import libri.core.util.Json
 import org.junit.Assert.assertEquals
@@ -72,7 +70,7 @@ private val TUESDAY = moment(2026, 10, 17, 12)
 
 /**
  * test/stats.test.ts: its cases of core (the Stats page's are the app's), but for counting time heard from the player's
- * updates: this app takes the time the player counted itself (addHeard).
+ * updates: this app takes the time the player counted itself.
  */
 class StatsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -126,7 +124,7 @@ class StatsTest {
         assertEquals(2, day?.pages)
     }
 
-    @Test fun keepsEachBooksAndAudiobooksShareOfTheDayItsHoursAndTheLongestSitting() {
+    @Test fun keepsEachBooksShareOfTheDayItsHoursAndTheLongestSitting() {
         val c = Clock(at(20))
         val stats = stats(MemoryStorage(), c)
         stats.readingResumed("kim")
@@ -146,15 +144,13 @@ class StatsTest {
         stats.readingResumed("walden")
         c.add(40_000)
         stats.pageTurned()
-        // An audiobook heard in the same hour, as the player counted it.
-        stats.addHeard(listOf(Heard("2026-11-17", 20, "odyssey", 100_000)))
         val day = stats.snapshot().days["2026-11-17"]!!
         assertEquals(
-            mapOf("book:kim" to libri.core.stats.ItemTime(150_000, 2), "book:walden" to libri.core.stats.ItemTime(100_000, 2), "audio:odyssey" to libri.core.stats.ItemTime(100_000, 0)),
+            mapOf("book:kim" to libri.core.stats.ItemTime(150_000, 2), "book:walden" to libri.core.stats.ItemTime(100_000, 2)),
             day.items,
         )
-        assertEquals(350_000L, day.hours?.get(20))
-        assertEquals(350_000L, day.hours?.sum())
+        assertEquals(250_000L, day.hours?.get(20))
+        assertEquals(250_000L, day.hours?.sum())
         // 150 s, then 60 s three minutes later: one sitting of 210 s; the later one is 40 s.
         assertEquals(210_000L, day.longest)
         // Read back as kept.
@@ -194,24 +190,6 @@ class StatsTest {
         assertEquals(50_000L, saved.days["2026-11-17"]?.read)
         // Kept a month to a record now; the one record of before is gone.
         assertNull(storage.get(Storage.SETTINGS, "stats"))
-        assertNotNull(storage.get(Storage.SETTINGS, "stats:2026-11"))
-    }
-
-    @Test fun takesTheTimeHeardAsThePlayerCountedItEachOnItsDayAndHourForItsAudiobook() {
-        val storage = MemoryStorage()
-        val stats = stats(storage, Clock(at(9)))
-        stats.addHeard(listOf(
-            Heard("2026-11-16", 23, "a1", 30 * MIN),
-            Heard("2026-11-17", 0, "a1", 20 * MIN),
-            Heard("not a day", 1, "a1", 5),
-            Heard("2026-11-17", 1, "a2", 0),
-        ))
-        val days = stats.snapshot().days
-        assertEquals(30 * MIN, days["2026-11-16"]?.listen)
-        assertEquals(30 * MIN, days["2026-11-16"]?.hours?.get(23))
-        assertEquals(20 * MIN, days["2026-11-17"]?.listen)
-        assertEquals(20 * MIN, days["2026-11-17"]?.items?.get("audio:a1")?.ms)
-        stats.flush()
         assertNotNull(storage.get(Storage.SETTINGS, "stats:2026-11"))
     }
 
@@ -393,9 +371,7 @@ class StatsTest {
 
     // From 'the Stats page': the times written short (the chart's own words are the app's).
 
-    @Test fun writesTheTimeLeftShortAndAChartsTimes() {
-        assertEquals("27h 59", shortLeft((27 * 60 + 59) * MIN + 30_000))
-        assertEquals("42 min", shortLeft(42 * MIN))
+    @Test fun writesAChartsTimes() {
         assertEquals("58m", chartTime(58 * MIN))
         assertEquals("1h 22", chartTime(82 * MIN))
     }

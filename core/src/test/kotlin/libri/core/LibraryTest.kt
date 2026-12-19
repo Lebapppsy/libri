@@ -273,24 +273,6 @@ class LibraryTest {
         assertThrows(java.io.IOException::class.java) { lib.reopen("not-a-book") }
     }
 
-    // The place a book would open at, for Go to where you read: read and nothing set (its opened time as it was).
-    @Test fun givesTheSavedPlaceAndLeavesTheOpenedTime() {
-        val files = fakeFiles(mapOf("c://a.epub" to epubBytes()))
-        var clock = 1L
-        val lib = Library(files, MemoryStorage(), { f, _ -> info(f.name) }, { clock++ })
-        lib.add(listOf(files.ref("c://a.epub")), null)
-        val id = Hash.of("c://a.epub")
-        assertNull(lib.savedPosition(id))
-        lib.savePosition(id, position("epubcfi(/6/8)", 0.4, "Two", 9))
-        val before = lib.book(id)!!.opened
-        val saved = lib.savedPosition(id)
-        assertEquals("epubcfi(/6/8)", saved?.cfi)
-        assertEquals(0.4, saved!!.fraction, 0.0)
-        assertEquals("Two", saved.chapter)
-        assertEquals(before, lib.book(id)!!.opened)
-        assertNull(lib.savedPosition("not-a-book"))
-    }
-
     @Test fun marksABookFinishedByHandKeepsItSoAsItIsReadOnAndUnmarksIt() {
         val files = fakeFiles(mapOf("c://a.epub" to epubBytes()))
         val lib = Library(files, MemoryStorage(), { f, _ -> info(f.name) })

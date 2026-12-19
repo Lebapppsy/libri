@@ -95,8 +95,6 @@ val SHELF_FILTER_LABELS: Map<String, String> = linkedMapOf(
     ShelfFilter.FINISHED to "Finished",
 )
 
-val AUDIO_FILTER_LABELS: Map<String, String> = LinkedHashMap(SHELF_FILTER_LABELS).apply { put(ShelfFilter.READING, "Listening") }
-
 /** What a shelf's order reads of a book or an audiobook (sortable()). */
 interface Sortable {
     val title: String

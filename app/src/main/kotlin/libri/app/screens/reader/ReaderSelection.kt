@@ -7,7 +7,6 @@ import libri.app.kit.Tokens
 import libri.app.page.SelectionLayer
 import libri.app.platform.HttpFetch
 import libri.app.screens.stats.QuoteShare
-import libri.app.screens.sync.ReadAndListen
 import libri.app.shell.App
 import libri.core.model.Highlight
 import libri.engine.book.Footnote
@@ -182,8 +181,7 @@ class ReaderSelection internal constructor(private val screen: ReaderScreen, pri
             },
             safe = { asks.safeInsets() },
             paper = screen.paperUnder,
-            // The paired audiobook from the sentence the selection begins in.
-            onListen = if (screen.paired) { { sel?.from?.let { ReadAndListen.listen(screen, it) } } } else null,
+            onListen = null,
         ))
         bar = b
         barHighlight = highlight

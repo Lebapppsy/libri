@@ -7,14 +7,12 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import libri.app.kit.WideKey
 import libri.app.kit.Confirm
-import libri.app.kit.FlowRow
 import libri.app.kit.Icon
 import libri.app.kit.Key
 import libri.app.kit.IconMark
 import libri.app.kit.Label
 import libri.app.kit.SmallBox
 import libri.app.kit.Strings
-import libri.app.kit.TickChip
 import libri.app.kit.Tokens
 import libri.app.kit.equalRow
 import libri.app.screens.library.LibraryScreen
@@ -68,7 +66,6 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
             val rows = ArrayList<View>()
             // A folder can give books, audiobooks and fonts at once: removing one kind keeps access for the others.
             val audioUris = k.audiobooks.mapNotNull { it.source.folder?.uri }.toSet() + k.keptAudio.map { it.uri }
-            val bookUris = k.folders.map { it.folder.uri }.toSet()
             if (s.books) {
                 for (f in k.folders) {
                     val contents = Strings.Library.books(k.books.count { it.folderId == f.id })
@@ -79,17 +76,6 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
                 }
                 val singles = k.books.count { it.folderId == null }
                 if (singles > 0) rows += folderRow(context, w.ONE_BY_ONE, Strings.Library.books(singles), null)
-            }
-            if (s.audiobooks) {
-                for ((folder, count) in audioFolders(k.audiobooks, k.keptAudio)) {
-                    val contents = Strings.Listen.audiobooks(count)
-                    val keep = folder.uri in bookUris || folder.uri == k.fontsUri
-                    rows += folderRow(context, folder.name, countAndPlace(contents, folder)) {
-                        confirmRemove(folder.name, contents) { app.audiobooks.removeFolder(folder.uri, keep) }
-                    }
-                }
-                val singles = k.audiobooks.count { it.source.folder == null }
-                if (singles > 0) rows += folderRow(context, w.ONE_BY_ONE, Strings.Listen.audiobooks(singles), null)
             }
             if (rows.isEmpty()) add(Label(context, Tokens.BODY, muted = true).apply { text = w.NO_FOLDERS })
             rows.forEachIndexed { i, r -> add(r, if (i > 0) Tokens.S3 else 0f) }
@@ -106,19 +92,6 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
             line.addView(SmallBox(context, w.RESCAN, Icon.Refresh).apply { onTap { shelfScreen?.rescanAll { read() } } })
             add(line, Tokens.S4)
         }
-
-        heading(w.SHOW_ON_SHELF)
-        val chips = FlowRow(context)
-        // Books or audiobooks on or off; at least one stays on (turning off the last turns the other on).
-        fun show(byBooks: Boolean, on: Boolean) {
-            var books = if (byBooks) on else app.settings.books
-            var audiobooks = if (byBooks) app.settings.audiobooks else on
-            if (!books && !audiobooks) if (byBooks) audiobooks = true else books = true
-            update(app.settings.copy(books = books, audiobooks = audiobooks))
-        }
-        chips.addView(TickChip(context, w.SHELF_BOOKS).apply { on = s.books; onTap { show(true, !s.books) } })
-        chips.addView(TickChip(context, w.SHELF_AUDIOBOOKS).apply { on = s.audiobooks; onTap { show(false, !s.audiobooks) } })
-        add(chips)
     }
 
     /** A folder (or the files picked one by one): a folder mark, its name, what it holds and where, a close mark. */
@@ -148,17 +121,6 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
         return "$count · ${path.joinToString(" › ")}"
     }
 
-    /** The folders audiobooks came from, each with how many, in the order first met; then those with none in them yet. */
-    private fun audioFolders(audiobooks: List<AudiobookRecord>, kept: List<FolderRef>): List<Pair<FolderRef, Int>> {
-        val folders = LinkedHashMap<String, Pair<FolderRef, Int>>()
-        for (a in audiobooks) {
-            val f = a.source.folder ?: continue
-            folders[f.uri] = Pair(folders[f.uri]?.first ?: f, (folders[f.uri]?.second ?: 0) + 1)
-        }
-        for (f in kept) folders.getOrPut(f.uri) { Pair(f, 0) }
-        return folders.values.toList()
-    }
-
     /** Removes a folder once confirmed; `contents` is what leaves with it ("54 books"). */
     private fun confirmRemove(name: String, contents: String, remove: () -> Unit) {
         val w = Strings.Settings
@@ -177,11 +139,6 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
      */
     private fun adding(folder: Boolean) {
         val screen = shelfScreen ?: return
-        val s = app.settings
-        if (!s.books && s.audiobooks) {
-            if (folder) screen.audio.addFolder { read() } else screen.audio.addFiles { read() }
-            return
-        }
         if (folder) screen.shelf.addFolder { read() } else screen.shelf.addFiles { read() }
     }
 }

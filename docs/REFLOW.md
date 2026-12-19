@@ -77,17 +77,11 @@ numbered formula, a ruled table, running heads, chapters that lose no word, a pa
 and size, recognized lines, a protected file, a fraction in a line, an index under an exponent, a hanging sum, a
 figure's label, the reader counting the PDF's own pages and making only the chapter it is in, and the rationing of
 scans (what is read on opening, on a jump, on a page turn; what is kept and what is not; a search that reads nothing). On a computer, twenty-two papers (two columns, Type 1, Type 3 and
-composite fonts, scans with and without a text layer) agreed with `pdftotext` on 95 to 100 words in a hundred, and
+composite fonts, scans with and without a text layer) agreed with `pdftotext` on 91 to 100 words in a hundred, and
 their reflowed pages were looked at one by one.
 
 ## Getting an APK
 
-This change was written and checked on a computer with no Android SDK: the engine's tests pass and the app's code was
-type-checked against Android's own stubs, but **no APK was built there and it has not yet run on a phone**. The first
-build may need a fix or two.
-
-- **On GitHub.** Push this source to a repository of your own. The `APK` workflow (`.github/workflows/apk.yml`) builds
-  it; the APKs are under Actions > APK > the newest run > Artifacts > `libri-apk`. `app-shrunk.apk` is the fast one,
-  `app-debug.apk` is there in case the shrunk build stops. Both install beside the Libri from the releases page.
-- **On a computer.** With Android Studio, or a JDK 21 and the Android SDK: `./gradlew :app:assembleShrunk`, then
-  `app/build/outputs/apk/shrunk/app-shrunk.apk`.
+Every push to the fork builds one (`.github/workflows/apk.yml`): Actions > APK > the newest run > Artifacts >
+`libri-apk`. `app-shrunk.apk` is the fast one. On a computer with a JDK 21 and the Android SDK:
+`./gradlew :app:assembleShrunk`, then `app/build/outputs/apk/shrunk/app-shrunk.apk`.

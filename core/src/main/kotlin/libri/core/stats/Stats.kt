@@ -362,14 +362,6 @@ fun rangeStats(data: StatsData, range: String, today: Long, kind: String? = null
 
 fun hasAny(data: StatsData, kind: String? = null): Boolean = data.days.values.any { isActive(it, kind) }
 
-/** The time left in an audiobook over its files; null while a length is unknown. */
-fun audioLeft(durationsMs: List<Long>, index: Int, positionMs: Long): Long? {
-    if (durationsMs.isEmpty() || durationsMs.any { it < 0 }) return null
-    val i = index.coerceIn(0, durationsMs.size - 1)
-    val leftInFile = maxOf(0L, durationsMs[i] - positionMs)
-    return durationsMs.drop(i + 1).fold(leftInFile) { left, d -> left + d }
-}
-
 /** "42 min", "1h 05", "0 min". */
 fun formatDuration(ms: Long): String {
     val minutes = Math.floorDiv(ms, 60_000L)
@@ -377,17 +369,11 @@ fun formatDuration(ms: Long): String {
     return "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}"
 }
 
-/** The player's time left: "27h 59", or "42 min" under an hour. */
-fun shortLeft(ms: Long): String = formatDuration(ms)
-
 /** "1h 22", "58m". */
 fun chartTime(ms: Long): String {
     val minutes = Math.floorDiv(ms, 60_000L)
     return if (minutes < 60) "${minutes}m" else formatDuration(ms)
 }
-
-/** Time heard as the player counted it, on its day ("2026-11-17") and hour, for its audiobook. */
-data class Heard(val day: String, val hour: Int, val id: String, val ms: Long)
 
 /**
  * The running statistics, saved now and then. The counting calls only add up in memory and may come from the main
@@ -486,20 +472,6 @@ class Stats(
         val dwell = now - since
         if (dwell <= 0) return
         add(DayStats(read = minOf(dwell, MAX_PAGE_MS), pages = if (turned && dwell >= MIN_PAGE_MS) 1 else 0), readingItem, now)
-    }
-
-    /** Time heard as the player counted it, so with the screen off or the app closed too. */
-    fun addHeard(heard: List<Heard>) {
-        var added = false
-        synchronized(lock) {
-            for (h in heard) {
-                if (!DAY_KEY.matches(h.day) || h.ms <= 0 || h.id.isEmpty()) continue
-                data = addToDay(data, h.day, DayStats(listen = h.ms), DayAt(item = "audio:${h.id}", hour = h.hour.coerceIn(0, 23)))
-                dirtyMonths += monthOf(h.day)
-                added = true
-            }
-            if (added) saveSoon()
-        }
     }
 
     /** A book's id changed (its file renamed or moved): its time moves to the new id in every day. */

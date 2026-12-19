@@ -15,7 +15,7 @@ class PackageRuleTest {
     private val root: File = listOf(File("."), File("..")).first { File(it, "app/src/main").isDirectory }
 
     /** The app's packages that are not screens and are beneath them: the screens use them, the shell starts them. */
-    private val beneath = listOf("kit", "platform", "page", "ink", "audio", "shell", "shared", "store")
+    private val beneath = listOf("kit", "platform", "page", "ink", "shell", "shared", "store")
 
     /**
      * The screens they may name, each by the file that names it: the shelf, the one exception. The shell pushes it at start

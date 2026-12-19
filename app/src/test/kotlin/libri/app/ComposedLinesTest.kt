@@ -2,7 +2,6 @@ package libri.app
 
 import libri.app.kit.Strings
 import libri.app.screens.library.CoverFrame
-import libri.app.screens.player.PlayerScreen
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,16 +18,8 @@ class ComposedLinesTest {
         assertEquals("1 audiobook", Strings.Reviews.headLine(0, 1))
     }
 
-    @Test fun theDrawersSayWhoAndHowFar() {
-        assertEquals("Read by J. Hays · 24% heard", Strings.Player.heardSoFar(Strings.Player.readBy("J. Hays"), 24))
-        assertEquals("24% heard", Strings.Player.heardSoFar("", 24))
+    @Test fun theDrawerSaysWhoAndHowFar() {
         assertEquals("Lewis Carroll · 7% read", Strings.Reader.readSoFar("Lewis Carroll", 7))
-    }
-
-    @Test fun aSpeedShowsOneDecimalOrTwoForAQuarter() {
-        assertEquals("1.0×", PlayerScreen.speedLabel(1f))
-        assertEquals("1.5×", PlayerScreen.speedLabel(1.5f))
-        assertEquals("1.25×", PlayerScreen.speedLabel(1.25f))
     }
 
     @Test fun aCoverSaysHowFarAndNeverNoneOnceOpened() {

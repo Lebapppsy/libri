@@ -32,7 +32,6 @@ import libri.core.reader.ReadingPace
 import libri.core.reader.pageOfShare
 import libri.core.reader.shownFraction
 import libri.core.reader.themeOf
-import libri.core.sync.PAIRED_FORMATS
 import libri.engine.book.BookPicture
 import libri.engine.book.ContentsEntry
 import libri.engine.book.Page
@@ -453,16 +452,7 @@ class ReaderScreen(
         root.postDelayed(minute, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS + 50)
     }
 
-    /** Whether the book is paired with an audiobook, read again each time the screen is shown. */
-    internal var paired = false
-
-    private fun readPaired() {
-        if (visiting || book.format !in PAIRED_FORMATS) return
-        app.threads.load({ app.sync.store.forBook(book.id) != null }) { p -> if (!closed) paired = p }
-    }
-
     override fun onShow() {
-        readPaired()
         if (failed) { root.post { if (!closed) host.screens.pop() }; return }
         time.shown()
         // Back from a screen that may have changed the settings; with nothing changed this only repaints.
@@ -638,16 +628,6 @@ class ReaderScreen(
     internal val bookLanguage: String get() = textLanguage.ifBlank { book.language }
 
     internal var toldPassedOver = false
-
-    /** A jump from the paired audiobook: the way back noted, then the place's page, the sentence heard outlined on it. */
-    internal fun arrive(cfi: String, sentence: String? = null) {
-        outlineNext = sentence
-        val r = reader
-        if (r == null || !opened) { arriving = cfi; return }
-        hideBars()
-        jumps.noteJump()
-        r.goToCfi(cfi)
-    }
 
     internal fun hideBars() {
         if (bars.shown) showBars(false)

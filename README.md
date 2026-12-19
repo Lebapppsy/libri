@@ -25,6 +25,12 @@ Fastest & smoothest, ready to compete with even the biggest ones out there.
 
 Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It breaks a whole paragraph's lines at once, like a printed book, hyphenates, hangs the quotes in the margin and opens a chapter with a drop cap. And it's quick: a new book's first page in about a tenth of a second.
 
+## This fork
+
+A personal build of Libri for reading only. It adds PDF reflow (below), opens a plain zip of pictures as a comic, keeps
+three comic pages made each side of the one shown, and is in Android's share list for books. It has no audiobooks: the
+Listen shelf, the player, pairing and Media3 were taken out, and with them every permission but the network's.
+
 ## PDFs that read like books
 
 A PDF opens reflowed: two columns become one, in your type and your size, on your paper. Tables, formulas and figures stay as pictures where they stood; page numbers and running heads are gone. Scanned PDFs too, recognized on the phone a few pages ahead of you, never the whole book at once. Nothing of a PDF is worked on before you get to it. The menu's "Show the PDF's pages" brings the printed pages back. How it works: `docs/REFLOW.md`.
@@ -70,7 +76,7 @@ Libri goes online only to look up a word you select or to fetch a translation yo
 
 The book engine and the ink & paper engine have none. Every line of them is Libri's own, in pure Kotlin.
 
-The app itself uses just two: Media3, to play audiobooks, and ML Kit, to translate right on the phone.
+The app itself uses just one: ML Kit, to translate and to read scanned pages right on the phone.
 
 ## Install
 

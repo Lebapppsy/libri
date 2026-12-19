@@ -128,15 +128,6 @@ class CoverFrame(private val context: Context) {
         pill(canvas, box, words, finished, p)
     }
 
-    /** The player's pill of words ("24% · 11h 43 left"), in the middle of the cover's foot. */
-    fun drawWords(canvas: Canvas, box: RectF, words: String, p: Palette) {
-        if (words.isNotEmpty()) pill(canvas, box, words, false, p, middle = true)
-    }
-
-    /** The pill's height on a cover `w` px wide, its outline included, in px. */
-    fun pillHeight(w: Float, p: Palette): Float = PILL_H * density * pillScale(w, density) + 2 * outlineWidth(p)
-
-
     /** The pill at the cover's bottom left (or [middle]), its outline joined to the cover's; a drawn check first when [finished]. */
     private fun pill(canvas: Canvas, box: RectF, words: String, finished: Boolean, p: Palette, middle: Boolean = false) {
         val k = pillScale(box.width(), density)

@@ -64,16 +64,4 @@ class StringsTest {
         assertEquals("1 hour 3 minutes", Strings.Speak.duration(63 * 60_000L))
         assertEquals("2 hours 1 minute", Strings.Speak.duration(121 * 60_000L))
     }
-
-    @Test fun theSleepTimerSaysAnHourAndAMinuteInWords() {
-        assertEquals("Stops in an hour", Strings.Player.stopsIn(60))
-        assertEquals("Stops in a minute", Strings.Player.stopsIn(1))
-        assertEquals("Stops in 15 minutes", Strings.Player.stopsIn(15))
-    }
-
-    @Test fun aRefusedPairingSaysHowManyPlacesMatched() {
-        assertEquals("Only 2 of the 3 places needed matched. The audiobook may be abridged or have music under the voice.",
-            Strings.Sync.refusedSome(2))
-        assertEquals("This needs an offline voice for French, and this phone has none.", Strings.Sync.noVoice("French"))
-    }
 }

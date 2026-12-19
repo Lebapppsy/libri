@@ -1,10 +1,8 @@
 package libri.core
 
 import libri.core.audio.chapterTitleFromFileName
-import libri.core.audio.isFileNameLeftover
 import libri.engine.util.NaturalOrder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,14 +64,4 @@ class NaturalSortTest {
         for ((name, title) in cases) assertEquals(name, title, chapterTitleFromFileName(name))
     }
 
-    @Test fun aMachineMadeFileNameLeavesNoTitleWorthShowing() {
-        assertTrue(isFileNameLeftover("countofmontecristo 001 dumas 64kb", "countofmontecristo_001_dumas_64kb.mp3"))
-        assertTrue(isFileNameLeftover("Chapter 03", "Chapter_03.mp3"))
-        assertTrue(isFileNameLeftover("Track 3", "03.mp3"))
-        // Words for reading, a name with spaces, or a title from the file's tags: kept.
-        assertFalse(isFileNameLeftover("The Long Road", "01_The_Long_Road.mp3"))
-        assertFalse(isFileNameLeftover("The Beginning", "01 - The Beginning.mp3"))
-        assertFalse(isFileNameLeftover("Part 1.5", "Part 1.5.mp3"))
-        assertFalse(isFileNameLeftover("Marseilles: The Arrival", "countofmontecristo_001_dumas_64kb.mp3"))
-    }
 }

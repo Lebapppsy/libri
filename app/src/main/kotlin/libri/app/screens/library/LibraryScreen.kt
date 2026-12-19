@@ -23,9 +23,6 @@ import libri.app.kit.UNDER_BARS
 import libri.app.kit.WideKey
 import libri.app.kit.libri
 import libri.app.platform.AndroidFiles
-import libri.app.screens.player.AudiobookFacts
-import libri.app.screens.player.PlayerScreen
-import libri.app.screens.player.shareAudioFiles
 import libri.app.screens.reader.BookMenu
 import libri.app.screens.reader.PagedScreen
 import libri.app.screens.reader.ReaderScreen
@@ -48,7 +45,6 @@ import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
 import libri.core.platform.FolderRef
 import libri.core.reader.AppSettings
-import libri.core.stats.FinishedKind
 import libri.core.stats.itemsForKeys
 
 /**
@@ -71,9 +67,6 @@ class LibraryScreen : Screen() {
     private lateinit var pager: Pager
     lateinit var shelf: ShelfPage
         private set
-    lateinit var audio: AudioShelfPage
-        private set
-    private var audioRead = false
     private var stats: StatsPage? = null
     /** Android's strip at the foot of the pages (the screen's bottom inset), in px. */
     private var strip = 0
@@ -95,11 +88,10 @@ class LibraryScreen : Screen() {
         search = SearchField(context, Strings.Library.SEARCH)
         search.onChange { words ->
             shelf.search(words)
-            audio.search(words)
         }
         top.search(search)
-        top.action(Icon.Plus, Strings.Library.ADD) { host.sheets.show(if (listening()) AudioAddSheet(this) else AddSheet(this)) }
-        top.action(Icon.SortFilter, Strings.Library.SORT) { host.sheets.show(if (listening()) AudioSortSheet(audio) else SortFilterSheet(this)) }
+        top.action(Icon.Plus, Strings.Library.ADD) { host.sheets.show(AddSheet(this)) }
+        top.action(Icon.SortFilter, Strings.Library.SORT) { host.sheets.show(SortFilterSheet(this)) }
         top.action(Icon.Settings, Strings.Library.SETTINGS) {
             leaveSearch()
             host.screens.push(SettingsScreen())
@@ -110,13 +102,12 @@ class LibraryScreen : Screen() {
         tabs = ShelfTabs(context)
 
         shelf = ShelfPage(context, this)
-        audio = AudioShelfPage(context, this)
         this.column = column
 
         pickTop = TopRow(context, Tokens.TOP_ROW).apply { visibility = View.GONE }
         pickTop.back(Strings.Library.PICK_STOP) { unpickAll() }.apply { icon = Icon.Close }
         pickTop.title(Strings.Library.picked(0), big = true)
-        pickAllKey = WideKey(context, Strings.Library.PICK_ALL, chevron = false).apply { onTap { if (audio.selecting) audio.pickAll() else shelf.pickAll() } }
+        pickAllKey = WideKey(context, Strings.Library.PICK_ALL, chevron = false).apply { onTap { shelf.pickAll() } }
         pickTop.item(pickAllKey)
         head = ShelfHead(context, listOf(top, pickTop, statsTop))
         // Again whenever the head is laid out (a larger font size).
@@ -128,12 +119,10 @@ class LibraryScreen : Screen() {
         pickDone = action(Icon.Done, Strings.Library.PICK_FINISHED) { finishPicked() }
         pickUndone = action(Icon.Undo, Strings.Library.PICK_UNFINISHED) { finishPicked() }
         pickInfo = action(Icon.Info, Strings.Library.PICK_DETAILS) {
-            if (audio.selecting) audio.pickedBooks().singleOrNull()?.let { host.sheets.show(AudiobookFacts(it, null)) }
-            else shelf.pickedBooks().singleOrNull()?.let { host.sheets.show(BookSheet(this, it)) }
+            shelf.pickedBooks().singleOrNull()?.let { host.sheets.show(BookSheet(this, it)) }
         }
         pickShare = action(Icon.Share, Strings.Library.PICK_SHARE) {
-            if (audio.selecting) audio.pickedBooks().singleOrNull()?.let { shareAudioFiles(host, it) }
-            else shelf.pickedBooks().singleOrNull()?.let { BookMenu.shareCopy(host, it) }
+            shelf.pickedBooks().singleOrNull()?.let { BookMenu.shareCopy(host, it) }
         }
         pickDock = DockBar(context).apply { visibility = View.GONE }
         pickRemove = action(Icon.Trash, Strings.Library.PICK_REMOVE) { removePicked() }
@@ -142,7 +131,6 @@ class LibraryScreen : Screen() {
         }
         root.addView(pickDock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         shelf.onPicked = { picking() }
-        audio.onPicked = { picking() }
         // Hidden, the decoded covers go: otherwise three caches of up to 48 MB each stay held while a book is read. App keeps
         // its listeners for the whole run, so this one is taken back or it would keep the closed screen.
         val app = context.libri
@@ -157,17 +145,14 @@ class LibraryScreen : Screen() {
     private lateinit var head: ShelfHead
     private val trimOnHide: () -> Unit = {
         if (::shelf.isInitialized) shelf.trimCovers()
-        if (::audio.isInitialized) audio.trimCovers()
         StatsCovers.trim()
     }
 
-    /** The pages shown, in order: the settings' "Show on the shelf" can leave Read or Listen out. */
-    private var kinds = listOf(READ, LISTEN, STATS)
+    /** The pages shown, in order. This build has no Listen page: audiobooks were taken out. */
+    private var kinds = listOf(READ, STATS)
 
-    private fun kindsFor(s: AppSettings): List<Int> {
-        val read = s.books || !s.audiobooks // never neither: Read stays when both are switched off
-        return listOfNotNull(READ.takeIf { read }, LISTEN.takeIf { s.audiobooks }, STATS)
-    }
+    @Suppress("UNUSED_PARAMETER")
+    private fun kindsFor(s: AppSettings): List<Int> = listOf(READ, STATS)
 
     private val kindNow: Int get() = if (this::pager.isInitialized) kinds.getOrElse(pager.current) { READ } else READ
 
@@ -175,17 +160,16 @@ class LibraryScreen : Screen() {
     private fun buildTabs(context: Context) {
         if (this::pager.isInitialized) {
             column.removeView(pager)
-            for (v in listOf<View?>(shelf, audio, stats)) (v?.parent as? ViewGroup)?.removeView(v)
+            for (v in listOf<View?>(shelf, stats)) (v?.parent as? ViewGroup)?.removeView(v)
         }
         kinds = kindsFor(context.libri.settings)
-        val names = mapOf(READ to Strings.Library.READ, LISTEN to Strings.Library.LISTEN, STATS to Strings.Library.STATS)
+        val names = mapOf(READ to Strings.Library.READ, STATS to Strings.Library.STATS)
         tabs.tabs(kinds.map { names.getValue(it) }) { i -> pager.show(i) }
         tabs.selected = 0
         // Round: from Stats one more swipe is Read again, and back.
         pager = Pager(context, kinds.size, loop = true) { i ->
             when (kinds[i]) {
                 READ -> shelf
-                LISTEN -> audio
                 else -> stats ?: StatsPage(context) { host }.also { stats = it; it.topRoom(airTop); it.bottomRoom(footRoom + airFoot); it.refresh() }
             }
         }
@@ -197,8 +181,6 @@ class LibraryScreen : Screen() {
             val kind = kinds[i]
             // Picking stays on its own shelf: swiped away from, it ends.
             if (kind != READ) shelf.unpickAll()
-            if (kind != LISTEN && ::audio.isInitialized) audio.unpickAll()
-            if (kind == LISTEN) readAudio()
             if (kind == STATS) stats?.refresh()
             topFor(kind)
         }
@@ -208,7 +190,6 @@ class LibraryScreen : Screen() {
             rightMargin = sideRight
         })
         pager.post { placeLines() }
-        if (kinds.first() == LISTEN) readAudio()
     }
 
     private var firstShow = true
@@ -223,14 +204,13 @@ class LibraryScreen : Screen() {
         host.pageKeys = { k ->
             if (!Tokens.still || host.screens.all().lastOrNull() !== this) false else {
                 val on = k == MainActivity.PageKey.ON || k == MainActivity.PageKey.RIGHT
-                when (kindNow) { READ -> shelf.page(on); LISTEN -> audio.page(on); else -> {} }
-                kindNow == READ || kindNow == LISTEN
+                if (kindNow == READ) shelf.page(on)
+                kindNow == READ
             }
         }
         // Back from Settings: the tabs follow "Show on the shelf".
         if (this::column.isInitialized && kindsFor(column.context.libri.settings) != kinds) buildTabs(column.context)
         shelf.reload()
-        if (audioRead || listening()) audio.reload()
         if (kindNow == STATS) stats?.refresh()
         view?.post { offerWaiting() }
         view?.postDelayed({ paperAhead() }, PAPER_AHEAD_MS)
@@ -244,21 +224,12 @@ class LibraryScreen : Screen() {
             window.width, window.height, window.resources.displayMetrics.density)
     }
 
-    /** The Listen shelf read the first time it is shown, so the Read shelf alone is on the way to the first frame. */
-    private fun readAudio() {
-        if (audioRead) return
-        audioRead = true
-        audio.reload()
-    }
-
-    fun listening(): Boolean = kindNow == LISTEN
-
     /** The shelves' top row or Stats' own; the search keeps its words while Stats is in front, and gives up the keyboard. */
     private fun topFor(kind: Int) {
         val shelves = kind != STATS
         search.enabled(shelves)
         statsTop.visibility = if (shelves) View.GONE else View.VISIBLE
-        top.visibility = if (shelves && !shelf.selecting && !audio.selecting) View.VISIBLE else View.GONE
+        top.visibility = if (shelves && !shelf.selecting) View.VISIBLE else View.GONE
     }
 
     private companion object {
@@ -267,7 +238,6 @@ class LibraryScreen : Screen() {
         /** How long the shelf is in front before the reading paper is baked ahead. */
         const val PAPER_AHEAD_MS = 1500L
         const val READ = 0
-        const val LISTEN = 1
         const val STATS = 2
         private const val READING_PREFS = "libri-reading"
         private const val READING_BOOK = "book"
@@ -295,7 +265,6 @@ class LibraryScreen : Screen() {
         if (room == footRoom && !again) return
         footRoom = room
         shelf.bottomRoom(room + airFoot)
-        audio.bottomRoom(room + airFoot)
         stats?.bottomRoom(room + airFoot)
     }
 
@@ -314,7 +283,6 @@ class LibraryScreen : Screen() {
         airTop = a
         airFoot = b
         shelf.topRoom(a)
-        audio.topRoom(a)
         stats?.topRoom(a)
         placeFoot(again = true)
     }
@@ -376,7 +344,8 @@ class LibraryScreen : Screen() {
         looking = true
         val app = host.app
         if (asked && said == null) host.toast(Strings.Listen.LOOKING_IN_FOLDERS)
-        val withAudio = app.settings.audiobooks
+        // No audiobooks in this build: their folders are not looked through.
+        val withAudio = false
         app.threads.importing({
             val books = runCatching { app.library.refreshFolders(addNew = false) }.getOrNull()
             val sounds = if (withAudio) runCatching { app.audiobooks.refreshFolders(addNew = false) }.getOrNull() else null
@@ -402,7 +371,7 @@ class LibraryScreen : Screen() {
             failedAll = books == null && (!withAudio || sounds == null)
             Triple(found, ((books?.changed ?: 0) > 0) to ((sounds?.removed ?: 0) > 0), books?.unreadable ?: emptyList())
         }) { (found, changes, unreadable) ->
-            val (booksChanged, audioChanged) = changes
+            val booksChanged = changes.first
             looking = false
             leftOutCount = found.onlyLeftOut().let { it.keys.size + it.removed.size }
             // A folder that stopped answering: said once a run, with the key that gives access again, after any list.
@@ -410,7 +379,6 @@ class LibraryScreen : Screen() {
             app.lastLooked = System.currentTimeMillis()
             CrashLog.step("looked through the folders" + (if (asked) " (asked)" else "") + ": ${found.books.size} books and ${found.audiobooks.size} audiobooks not on the shelves")
             if (booksChanged) shelf.reload()
-            if (audioChanged && ::audio.isInitialized) audio.reload()
             then?.invoke()
             if (leftOutOnly) {
                 val only = found.onlyLeftOut()
@@ -493,7 +461,6 @@ class LibraryScreen : Screen() {
         }) { (added, heard) ->
             host.toast(Strings.Library.addedFromFolders(added, heard))
             shelf.reload()
-            if (::audio.isInitialized) audio.reload()
             then?.invoke()
         }
     }
@@ -501,7 +468,6 @@ class LibraryScreen : Screen() {
     override fun onPalette() {
         view?.let { paint(it) }
         shelf.repaint()
-        audio.repaint()
         stats?.repaint()
     }
 
@@ -522,20 +488,18 @@ class LibraryScreen : Screen() {
         if (v is ViewGroup) for (i in 0 until v.childCount) redraw(v.getChildAt(i))
     }
 
-    /** The bars as selecting wants them, the same for books and audiobooks. */
+    /** The bars as selecting wants them. */
     private fun picking() {
-        val on = shelf.selecting || audio.selecting
+        val on = shelf.selecting
         top.visibility = if (on || kindNow == STATS) View.GONE else View.VISIBLE
         pickTop.visibility = if (on) View.VISIBLE else View.GONE
         pickDock.visibility = if (on) View.VISIBLE else View.GONE
         placeFoot()
         if (!on) return
-        val listening = audio.selecting
-        val n = if (listening) audio.picked.size else shelf.picked.size
+        val n = shelf.picked.size
         pickTop.title(Strings.Library.picked(n), big = true)
-        pickAllKey.text = if (if (listening) audio.allPicked() else shelf.allPicked()) Strings.Library.PICK_NONE else Strings.Library.PICK_ALL
-        val allFinished = n > 0 && (if (listening) audio.pickedBooks().all { isFinished(sortable(it)) }
-            else shelf.pickedBooks().all { isFinished(sortable(it)) })
+        pickAllKey.text = if (shelf.allPicked()) Strings.Library.PICK_NONE else Strings.Library.PICK_ALL
+        val allFinished = n > 0 && shelf.pickedBooks().all { isFinished(sortable(it)) }
         pickDone.visibility = if (allFinished) View.GONE else View.VISIBLE
         pickUndone.visibility = if (allFinished) View.VISIBLE else View.GONE
         pickDone.isEnabled = n > 0
@@ -546,34 +510,6 @@ class LibraryScreen : Screen() {
 
     private fun unpickAll() {
         shelf.unpickAll()
-        audio.unpickAll()
-    }
-
-    /** The audiobooks picked marked finished, or not when all already are; those newly finished offered to rate. */
-    private fun finishPickedAudio() {
-        val books = audio.pickedBooks()
-        if (books.isEmpty()) return
-        val on = !books.all { isFinished(sortable(it)) }
-        val app = host.app
-        app.threads.load({
-            for (b in books) app.audiobooks.setFinished(b.id, on)
-            if (!on) emptyList() else {
-                val fresh = books.mapNotNull { app.audiobooks.get(it.id) }.filter { it.review == null }
-                itemsForKeys(emptyList(), fresh, fresh.map { "${FinishedKind.AUDIO}:${it.id}" })
-            }
-        }) { toRate ->
-            host.toast(if (on) Strings.Player.MARKED_FINISHED else Strings.Player.MARKED_UNFINISHED)
-            audio.unpickAll()
-            audio.reload()
-            if (toRate.isNotEmpty()) rateAll(host, toRate) { audio.reload() }
-        }
-    }
-
-    private fun removePickedAudio() {
-        val books = audio.pickedBooks()
-        if (books.isEmpty()) return
-        audio.unpickAll()
-        removeLater(emptyList(), books)
     }
 
     /** Books and audiobooks off the shelves with Undo still on offer, and what takes back the card that offers it. */
@@ -588,20 +524,14 @@ class LibraryScreen : Screen() {
     fun removeLater(books: List<BookRecord>, audiobooks: List<AudiobookRecord>) {
         if (books.isEmpty() && audiobooks.isEmpty()) return
         goNow()
-        val app = host.app
-        val player = app.platform.audio
-        if (audiobooks.any { it.id == player.state().id }) player.stop()
         val l = Leaving(books, audiobooks)
         leaving = l
         shelf.leaving = shelf.leaving + books.map { it.id }
-        audio.leaving = audio.leaving + audiobooks.map { it.id }
-        // One kind at a time.
-        val words = if (audiobooks.isEmpty()) Strings.Book.removed(books.size) else Strings.Listen.removed(audiobooks.size)
+        val words = Strings.Book.removed(books.size)
         val root = view as? FrameLayout ?: run { leave(l); return }
         l.card = showUndoBar(root, words, head.bottom + Tokens.dp(root.context, Tokens.S3), gone = { leave(l) }) {
             if (leaving === l) leaving = null
             shelf.leaving = shelf.leaving - books.map { it.id }.toSet()
-            audio.leaving = audio.leaving - audiobooks.map { it.id }.toSet()
         }
     }
 
@@ -615,12 +545,8 @@ class LibraryScreen : Screen() {
     private fun leave(l: Leaving) {
         if (leaving === l) leaving = null
         val app = host.app
-        val player = app.platform.audio
-        // So the same files added again start afresh.
-        for (b in l.audiobooks) player.forget(b.id)
         val done = {
             shelf.leaving = shelf.leaving - l.books.map { it.id }.toSet()
-            audio.leaving = audio.leaving - l.audiobooks.map { it.id }.toSet()
         }
         // On a failure midway those before it are gone: the shelves are read again, and the threads tell.
         app.threads.load({
@@ -631,7 +557,6 @@ class LibraryScreen : Screen() {
 
     /** The books picked marked finished, or not when all already are; those newly finished offered to rate. */
     private fun finishPicked() {
-        if (audio.selecting) { finishPickedAudio(); return }
         val books = shelf.pickedBooks()
         if (books.isEmpty()) return
         val on = !books.all { isFinished(sortable(it)) }
@@ -651,7 +576,6 @@ class LibraryScreen : Screen() {
     }
 
     private fun removePicked() {
-        if (audio.selecting) { removePickedAudio(); return }
         val books = shelf.pickedBooks()
         if (books.isEmpty()) return
         shelf.unpickAll()
@@ -659,7 +583,7 @@ class LibraryScreen : Screen() {
     }
 
     override fun onBack(): Boolean {
-        if (shelf.selecting || audio.selecting) { unpickAll(); return true }
+        if (shelf.selecting) { unpickAll(); return true }
         if (search.text.isNotEmpty()) {
             search.text = ""
             search.leave()
@@ -720,11 +644,6 @@ class LibraryScreen : Screen() {
 
     /** Pages of pictures (a comic, a PDF) have their own screen; every other book is read as text. */
     private fun paged(book: BookRecord) = book.format == "cbz" || (book.format == "pdf" && !PdfMode.reflows(host, book.id))
-
-    fun open(audiobook: AudiobookRecord) {
-        leaveSearch()
-        host.screens.push(PlayerScreen(audiobook))
-    }
 
     /** Report a problem, asked by the line said at the start after Libri ended on its own. */
     fun reportProblem() = host.screens.push(ReportPage())

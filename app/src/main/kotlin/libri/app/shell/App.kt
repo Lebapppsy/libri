@@ -6,9 +6,6 @@ import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.StrictMode
 import android.util.Log
-import libri.app.audio.AndroidAudio
-import libri.app.audio.AudioFacts
-import libri.app.audio.Pairs
 import libri.app.ink.Baker
 import libri.app.ink.PaperPainter
 import libri.app.kit.Strings
@@ -43,7 +40,6 @@ import libri.core.reader.BuiltInFont
 import libri.core.reader.firstSettings
 import libri.core.reader.isNightHalf
 import libri.core.reader.settingsRecord
-import libri.core.stats.Heard
 import libri.core.stats.Stats
 import java.io.File
 import java.util.Collections
@@ -66,12 +62,12 @@ class App : Application() {
 
     lateinit var pictures: Pictures private set
 
-    /** The books and the audiobooks: used on the database thread. */
+    /**
+     * The books, used on the database thread. The audiobooks' records are the core's still (the statistics and the backup
+     * read them), but this build has no player and no way to add one: the list stays empty.
+     */
     lateinit var library: Library private set
     lateinit var audiobooks: Audiobooks private set
-    lateinit var audioFacts: AudioFacts private set
-
-    val sync: Pairs by lazy { Pairs(this) }
 
     /** The reader's own fonts folder (Settings › Fonts); its families are loaded when asked for. */
     lateinit var fonts: FontsFolder private set
@@ -104,14 +100,6 @@ class App : Application() {
             before.hold(false)
             throw e
         }
-    }
-
-    /** The time heard as the player counted it, into the history, and saved. Database thread. */
-    fun takeHeard() {
-        val heard = try { platform.audio.takeHeard() } catch (e: Exception) { emptyList() }
-        if (heard.isEmpty()) return
-        stats.addHeard(heard.map { Heard(it.day, it.hour, it.id, it.ms) })
-        stats.flush()
     }
 
     /** Null while there is none. */
@@ -208,7 +196,6 @@ class App : Application() {
         backup.failed = { e -> backupFailed(e) }
         platform = Platform(
             files = files,
-            audio = AndroidAudio(this),
             storage = withBackup(database, backup),
             system = AndroidSystem({ activity }),
         )
@@ -223,13 +210,10 @@ class App : Application() {
             BookInfo(info.title, info.authors.joinToString(", "), info.language, info.cover?.let { pictures.shrink(it) })
         }, background = { threads.background(it) })
         // A book renamed or moved in its folder gets a new id: its reading time follows it, what was made for it goes.
-        library.onRelink = { from, to -> stats.renameItem("book:$from", "book:$to"); made.drop(from); sync.relinked(from, to) }
-        library.onPurge = { id -> made.drop(id); sync.removed(id, null) }
-        audioFacts = AudioFacts(this, platform.files)
-        audiobooks = Audiobooks(platform.files, platform.storage, shrink = { pictures.shrink(it) },
-            pictureNear = { folder, dir -> audioFacts.pictureNear(folder, dir) }, pictureIn = { audioFacts.pictureOf(it) })
+        library.onRelink = { from, to -> stats.renameItem("book:$from", "book:$to"); made.drop(from) }
+        library.onPurge = { id -> made.drop(id) }
+        audiobooks = Audiobooks(platform.files, platform.storage, shrink = { pictures.shrink(it) })
         audiobooks.folderInUse = { uri -> library.folders().any { it.folder.uri == uri } }
-        audiobooks.onRemoved = { id -> sync.removed(null, id) }
         // Preferences and cache files of removed developer tools a phone may still keep.
         threads.background {
             deleteSharedPreferences("libri-style")
@@ -238,8 +222,7 @@ class App : Application() {
             File(cacheDir, "voice-check").deleteRecursively()
             File(cacheDir, "voice-export").deleteRecursively()
         }
-        threads.background { sync.log.load() }
-        // A pairing or a jump cut off by Libri ending leaves its files in the cache; none is under way at start.
+        // What a pairing or a jump of the builds with audio left in the cache.
         threads.background {
             cacheDir.listFiles { f -> f.name.startsWith("sync-sound-") && f.name.endsWith(".pcm") }?.forEach { it.delete() }
             File(cacheDir, "sync-voice").deleteRecursively()

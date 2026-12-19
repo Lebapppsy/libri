@@ -129,16 +129,13 @@ data class AppSettings(
     val pageFit: String,
     val pageSpread: String,
     val pageMove: String,
-    /** The order of the Read and Listen shelves (ShelfSort), and whether turned round. */
+    /** The order of the Read shelf (ShelfSort), and whether turned round. */
     val bookSort: String,
-    val audioSort: String,
     val bookSortReverse: Boolean,
-    val audioSortReverse: Boolean,
     /** ShelfView. */
     val shelfView: String,
     /** The file kinds the Read shelf leaves out (ShelfType); empty shows all. */
     val shelfHiddenTypes: List<String>,
-    val audioView: String,
     /** Reviews as a grid or a list, a FinishedSort, and whether turned round. */
     val finishedView: String,
     val finishedSort: String,
@@ -158,8 +155,6 @@ data class AppSettings(
     val translateTo: String,
     /** The languages offered for definitions (dict/Ticked.kt); null until the reader ticks any. */
     val dictLanguages: List<String>?,
-    /** Run Libri Run's best score, kept here so a backup carries it. */
-    val runLibriRunBest: Int,
     /** Which form the stored settings were saved in (parseSettings reads the older ones). */
     val settingsVersion: Int,
     /** The app's own look, Day (false) or Night (true); null until chosen, then it follows the half read in. */
@@ -215,12 +210,9 @@ data class AppSettings(
         "pageSpread" to pageSpread,
         "pageMove" to pageMove,
         "bookSort" to bookSort,
-        "audioSort" to audioSort,
         "bookSortReverse" to bookSortReverse,
-        "audioSortReverse" to audioSortReverse,
         "shelfView" to shelfView,
         "shelfHiddenTypes" to ArrayList(shelfHiddenTypes),
-        "audioView" to audioView,
         "finishedView" to finishedView,
         "finishedSort" to finishedSort,
         "finishedSortReverse" to finishedSortReverse,
@@ -232,7 +224,6 @@ data class AppSettings(
         "lookUpWords" to lookUpWords,
         "translateTo" to translateTo,
         "dictLanguages" to dictLanguages,
-        "runLibriRunBest" to runLibriRunBest,
         "settingsVersion" to settingsVersion,
         "uiNight" to uiNight,
     )
@@ -355,24 +346,21 @@ val DEFAULT_SETTINGS = AppSettings(
     scrollText = false,
     scrollTaps = true,
     bookSort = ShelfSort.RECENT,
-    audioSort = ShelfSort.RECENT,
     bookSortReverse = false,
-    audioSortReverse = false,
     shelfView = ShelfView.GRID,
     shelfHiddenTypes = emptyList(),
-    audioView = ShelfView.GRID,
     finishedView = ShelfView.GRID,
     finishedSort = FinishedSort.DATE,
     finishedSortReverse = false,
     shareBoard = ShareBoard.WALL,
     books = true,
-    audiobooks = true,
+    // This build has no audiobooks: the Listen shelf, the player and pairing were taken out.
+    audiobooks = false,
     wheelFonts = listOf(BuiltInFont.LITERATA, BuiltInFont.LIBRON, BuiltInFont.BASKERVILLE, BuiltInFont.MERRIWEATHER, BuiltInFont.SANS),
     dictLanguage = "auto",
     lookUpWords = true,
     translateTo = "",
     dictLanguages = null,
-    runLibriRunBest = 0,
     settingsVersion = SETTINGS_VERSION,
 )
 
@@ -459,12 +447,6 @@ private fun parseWheelFonts(value: Any?, fallback: List<String>): List<String> {
     if (value !is List<*>) return fallback
     val kept = value.filterIsInstance<String>().filterTo(LinkedHashSet()) { x -> x in BUILT_IN_FONTS || isFolderFont(x) }
     return if (kept.isNotEmpty()) kept.toList() else fallback
-}
-
-/** A whole number of 0 or more; anything else is 0. */
-fun parseBest(value: Any?): Int {
-    val n = finite(value) ?: return 0
-    return if (n > 0) Math.floor(n).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt() else 0
 }
 
 /** Settings from before themes kept one paper and ink for all: they move onto the theme in use. */
@@ -565,8 +547,9 @@ fun parseSettings(value: Any?): AppSettings {
         hyphenate = bool("hyphenate", d.hyphenate),
         volumeKeys = bool("volumeKeys", d.volumeKeys),
         volumeUpForward = bool("volumeUpForward", d.volumeUpForward),
-        books = bool("books", d.books) || !bool("audiobooks", d.audiobooks),
-        audiobooks = bool("audiobooks", d.audiobooks),
+        // Whatever was saved by a build with audiobooks: books are shown, audiobooks are not.
+        books = true,
+        audiobooks = false,
         dayTheme = dayTheme,
         nightTheme = nightTheme,
         brightness = parseShare(v["brightness"]),
@@ -598,13 +581,10 @@ fun parseSettings(value: Any?): AppSettings {
         statusTopMiddle = if (movedUp) bottomMiddle else oneOf(STATUS_ITEMS, v["statusTopMiddle"], d.statusTopMiddle),
         statusTopRight = if (movedUp) bottomRight else oneOf(STATUS_ITEMS, v["statusTopRight"], d.statusTopRight),
         bookSort = parseShelfSort(bookSort, d.bookSort),
-        audioSort = parseShelfSort(v["audioSort"], d.audioSort),
         // A stored sort by series or collection reads as Recently read, its usual way round.
         bookSortReverse = bookSort != "series" && bookSort != "collection" && bool("bookSortReverse", d.bookSortReverse),
-        audioSortReverse = bool("audioSortReverse", d.audioSortReverse),
         shelfView = view("shelfView"),
         shelfHiddenTypes = (v["shelfHiddenTypes"] as? List<*>)?.filterIsInstance<String>()?.filter { it in SHELF_TYPES }?.distinct() ?: d.shelfHiddenTypes,
-        audioView = view("audioView"),
         finishedView = view("finishedView"),
         finishedSort = oneOf(FINISHED_SORTS, v["finishedSort"], d.finishedSort),
         finishedSortReverse = bool("finishedSortReverse", d.finishedSortReverse),
@@ -614,7 +594,6 @@ fun parseSettings(value: Any?): AppSettings {
         lookUpWords = bool("lookUpWords", d.lookUpWords),
         translateTo = (v["translateTo"] as? String)?.takeIf { TRANSLATE_CODE.matches(it) } ?: d.translateTo,
         dictLanguages = parseDictLanguages(v["dictLanguages"]),
-        runLibriRunBest = parseBest(v["runLibriRunBest"]),
         // A later version's number is kept, so it does not upgrade these settings again.
         settingsVersion = maxOf(SETTINGS_VERSION, looseNumber(v["settingsVersion"]).takeIf { !it.isNaN() }?.toInt() ?: 0),
         uiNight = v["uiNight"] as? Boolean,

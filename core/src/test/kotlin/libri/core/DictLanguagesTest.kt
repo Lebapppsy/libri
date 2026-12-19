@@ -16,7 +16,6 @@ import libri.core.dict.tickedLanguages
 import libri.core.dict.toggleLanguage
 import libri.core.dict.wikiName
 import libri.core.reader.DEFAULT_SETTINGS
-import libri.core.reader.parseBest
 import libri.core.reader.parseSettings
 import libri.core.util.Json
 import org.junit.Assert.assertEquals
@@ -145,16 +144,6 @@ class DictionarySettingsTest {
         assertFalse(parseSettings(mapOf("lookUpWords" to false)).lookUpWords)
     }
 
-    @Test fun runLibriRunsBestIsAWholeNumberOf0OrMore() {
-        assertEquals(1204, parseBest(1204))
-        assertEquals(12, parseBest(12.9))
-        assertEquals(0, parseBest(-3))
-        assertEquals(0, parseBest("99"))
-        assertEquals(0, parseBest(Double.NaN))
-        assertEquals(0, parseBest(Double.POSITIVE_INFINITY))
-        assertEquals(347, parseSettings(mapOf("runLibriRunBest" to 347)).runLibriRunBest)
-        assertEquals(0, parseSettings(emptyMap<String, Any?>()).runLibriRunBest)
-    }
 }
 
 /** test/dict-render.test.ts, "dexonline.ro": its answer as one block, and the word asked for. */

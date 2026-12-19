@@ -91,7 +91,6 @@ class ReadingStatsScreen : Screen() {
         period = PeriodPill(context, PERIOD_KINDS, ::holds, { stats.days.keys.minOrNull()?.let { yearOf(keyDate(it)) } }) { k, o -> span = k; offset = o; render() }
         frame.end(period.view)
         app.threads.load({
-            app.takeHeard()
             val snapshot = app.stats.snapshot()
             val books = app.library.books()
             val audio = app.audiobooks.list()

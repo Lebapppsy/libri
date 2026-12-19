@@ -50,11 +50,6 @@ class Surface private constructor() {
         drawShape(canvas, left, top, width, height, radius, radiusRight, lift, depth, palette, density, false)
     }
 
-    /** A round part `side` across, round in every look, a square one too (the player's play key), its shadow as round. */
-    fun drawRound(canvas: Canvas, left: Float, top: Float, side: Float, lift: Float, depth: Float, palette: Palette, density: Float) {
-        drawShape(canvas, left, top, side, side, side / 2, side / 2, lift, depth, palette, density, false, keepRound = true)
-    }
-
     /** As [draw], with no outline: a chosen option in a look of boxes, whose one line is the inset frame [Chosen.box]. */
     fun drawWithoutOutline(canvas: Canvas, left: Float, top: Float, width: Float, height: Float, radius: Float, lift: Float, depth: Float, palette: Palette,
         density: Float) {
