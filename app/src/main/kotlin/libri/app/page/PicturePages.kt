@@ -641,11 +641,11 @@ abstract class PicturePages(protected val tiles: TileCache, protected val thread
     }
 
     companion object {
-        /** Priorities, lower first: the screen shown, its sharp part, the screens ahead. */
         /** The screens made ready, in the order they are asked for: the one shown, then three each way, the nearest first. */
         private val AROUND = intArrayOf(0, 1, 2, -1, 3, -2, -3)
         /** How many screens of pictures the cache is given room for: those of [AROUND] and one to spare. */
         const val READY_SCREENS = 8
+        /** Priorities, lower first: the screen shown, its sharp part, the screens ahead. */
         private const val NOW = 0
         private const val PART = 1
         private const val AHEAD = 2
