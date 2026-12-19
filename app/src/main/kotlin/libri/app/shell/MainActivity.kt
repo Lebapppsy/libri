@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -145,17 +146,23 @@ class MainActivity : Activity() {
         window.isStatusBarContrastEnforced = false
     }
 
-    /** "Open with Libri", or a tap on the player's notification. */
+    /** "Open with Libri", a file shared to it, or a tap on the player's notification. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleView(intent)
     }
 
-    /** A book sent from another app: opened to read, not added to the library (LibraryScreen.visitFromIntent). */
+    /**
+     * A book sent from another app, by "Open with" or by "Share": opened to read, not added to the library
+     * (LibraryScreen.visitFromIntent). A shared file comes as the intent's stream.
+     */
     private fun handleView(intent: Intent) {
-        if (intent.action != Intent.ACTION_VIEW) return
-        val uri = intent.data?.toString() ?: return
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> try { intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) } catch (e: RuntimeException) { null }
+            else -> null
+        }?.toString() ?: return
         (screens.all().firstOrNull() as? LibraryScreen)?.visitFromIntent(uri)
     }
 

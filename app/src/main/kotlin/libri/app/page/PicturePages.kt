@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  * What PDF and comic pages share: zoom and pan, fit to width or height, spreads, right-to-left (manga), and scrolling
  * down or across. Pages are laid out at zoom 1 in view px inside [frame] (the content); the screen shows
  * `(content - offset) * zoom` from the frame's corner. Turned, the content is the spread on screen; scrolled, every page.
- * Pictures are made off the main thread ([work]), the screen shown first, then the next two and the one before. Main
+ * Pictures are made off the main thread ([work]), the screen shown first, then three each way, the nearest first. Main
  * thread only, except the makers.
  */
 abstract class PicturePages(protected val tiles: TileCache, protected val threads: Threads, context: Context) : PageSource {
@@ -382,8 +382,9 @@ abstract class PicturePages(protected val tiles: TileCache, protected val thread
     }
 
     /**
-     * Replans what is wanted: the screen shown, the next two, then the one before; other requests are dropped, so fast
-     * turns only make the pictures where the reader stops.
+     * Replans what is wanted: the screen shown, then the three after it and the three before it, the nearest first and
+     * forward before back ([AROUND]); other requests are dropped, so fast turns only make the pictures where the reader
+     * stops. With those kept, a turn or a scroll either way finds its page made.
      */
     internal fun plan() {
         jobs.clear()
@@ -399,7 +400,7 @@ abstract class PicturePages(protected val tiles: TileCache, protected val thread
             ask(slot.page, w, h, priority)
         }
         if (move == PageMove.TURN) {
-            for ((n, step) in intArrayOf(0, 1, 2, -1).withIndex()) {
+            for ((n, step) in AROUND.withIndex()) {
                 val k = current + step
                 if (k !in spreads.indices) continue
                 val s = if (step == 0) slots else spreadSlots(k).first
@@ -408,7 +409,10 @@ abstract class PicturePages(protected val tiles: TileCache, protected val thread
         } else {
             val (first, last) = visibleRange()
             for (i in first..last) slots.getOrNull(i)?.let { askIf(it, NOW, true) }
-            for ((n, i) in intArrayOf(last + 1, last + 2, first - 1).withIndex()) slots.getOrNull(i)?.let { askIf(it, AHEAD + n + 1, false) }
+            for (n in 1 until AROUND.size) {
+                val step = AROUND[n]
+                slots.getOrNull(if (step > 0) last + step else first + step)?.let { askIf(it, AHEAD + n, false) }
+            }
         }
     }
 
@@ -638,6 +642,10 @@ abstract class PicturePages(protected val tiles: TileCache, protected val thread
 
     companion object {
         /** Priorities, lower first: the screen shown, its sharp part, the screens ahead. */
+        /** The screens made ready, in the order they are asked for: the one shown, then three each way, the nearest first. */
+        private val AROUND = intArrayOf(0, 1, 2, -1, 3, -2, -3)
+        /** How many screens of pictures the cache is given room for: those of [AROUND] and one to spare. */
+        const val READY_SCREENS = 8
         private const val NOW = 0
         private const val PART = 1
         private const val AHEAD = 2

@@ -97,6 +97,27 @@
                 <data android:pathSuffix=".azw" />
                 <data android:pathSuffix=".cbz" />
                 <data android:pathSuffix=".pdf" />
+                <data android:pathSuffix=".zip" />
+            </intent-filter>
+            <!-- "Share" in a file manager: Libri is in the list for a book or a zip of pictures, and opens it as "Open with"
+                 does. A file manager names such a file by its own kind, as a zip, or as nothing in particular. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/x-cbr" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/x-fictionbook" />
+                <data android:mimeType="application/x-zip-compressed-fb2" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
             </intent-filter>
         </activity>
 

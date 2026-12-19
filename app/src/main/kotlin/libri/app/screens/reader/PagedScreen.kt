@@ -151,7 +151,12 @@ class PagedScreen(
         marks.load()
         touches.brightness = EdgeBrightness(app, root)
         page.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
-            if (r - l != viewW || b - t != viewH) { viewW = r - l; viewH = b - t; layoutChanged() }
+            if (r - l != viewW || b - t != viewH) {
+                viewW = r - l; viewH = b - t
+                // A larger screen (a foldable opened): room for as many pages of its size.
+                tiles.atLeast(readyBytes())
+                layoutChanged()
+            }
         }
         paint()
         open()
@@ -162,7 +167,21 @@ class PagedScreen(
 
     internal val tiles: TileCache by lazy {
         val memoryClass = (root.context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass
-        TileCache(minOf(128L, maxOf(24L, memoryClass / 3L)) shl 20)
+        TileCache(maxOf(minOf(128L, maxOf(24L, memoryClass / 3L)) shl 20, readyBytes()))
+    }
+
+    /**
+     * Room for the page shown and three each side of it at the screen's size (PicturePages.READY_SCREENS), so that a
+     * long comic turns either way onto a page already made. No more than [MOST_READY_MB]; a phone short of memory keeps
+     * the smaller room it had, and has fewer pages ready.
+     */
+    private fun readyBytes(): Long {
+        val manager = root.context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        if (manager.isLowRamDevice) return 0L
+        val m = root.context.resources.displayMetrics
+        val w = maxOf(viewW, m.widthPixels).toLong()
+        val h = maxOf(viewH, m.heightPixels).toLong()
+        return minOf(MOST_READY_MB shl 20, w * h * 4L * PicturePages.READY_SCREENS)
     }
 
     internal fun ready(p: PicturePages, start: Int) {
@@ -612,6 +631,8 @@ class PagedScreen(
         /** The page count's room from the right edge and the foot, in dp, clear of a curved screen's edge. */
         const val COUNTER_SIDE = 24f
         const val COUNTER_FOOT = 12f
+        /** The most the pictures of pages made ready may take, in MB. */
+        const val MOST_READY_MB = 256L
         const val SAVE_MS = 1000L
         /** Characters a bookmark keeps of its page's words. */
         const val EXCERPT = 140

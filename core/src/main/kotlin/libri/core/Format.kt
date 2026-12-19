@@ -2,7 +2,8 @@ package libri.core
 
 /*
  * Format detection from a file's first bytes, with its name as the tie-breaker. Conclusive magic bytes win; a ZIP
- * needs the name to tell CBZ and FBZ apart, unless its first entry is the EPUB `mimetype`.
+ * needs the name to tell CBZ and FBZ apart, unless its first entry is the EPUB `mimetype`. A plain `.zip` is a comic
+ * (a chapter of manga is passed round as a zip of its pictures) unless its first entry is a FictionBook.
  */
 
 /** The book formats, as stored. */
@@ -28,8 +29,11 @@ const val SNIFF_BYTES = 1024
 
 private val BOOK_FORMATS: Set<String> = BookFormat.VALUES.toSet()
 
-/** Extensions offered in pickers and kept by folder scans. AZW3 and CB7 are not read; a CBR only when it is a ZIP. */
-val BOOK_EXTENSIONS: List<String> = listOf("epub", "pdf", "mobi", "azw", "fb2", "fbz", "cbz", "cbr")
+/**
+ * Extensions offered in pickers and kept by folder scans. AZW3 and CB7 are not read; a CBR only when it is a ZIP. A
+ * `.zip` is read as a comic: one with no pictures inside says so when it is added, once.
+ */
+val BOOK_EXTENSIONS: List<String> = listOf("epub", "pdf", "mobi", "azw", "fb2", "fbz", "cbz", "cbr", "zip")
 val AUDIO_EXTENSIONS: List<String> = listOf("m4b", "m4a", "mp3", "aac", "ogg", "oga", "opus", "flac", "wav")
 
 private val BY_EXTENSION: Map<String, String> = mapOf(
@@ -60,6 +64,12 @@ fun formatFromName(name: String): String? {
 /** The format of a file from its first bytes (at least `SNIFF_BYTES` when the file is that long) and its name. */
 fun sniffFormat(head: ByteArray, name: String = ""): String? {
     val byName = formatFromName(name)
+
+    // A plain zip: an EPUB by its first entry, a zipped FictionBook by its first entry's name, else pictures.
+    if (byName == null && name.trim().lowercase().endsWith(".zip") && (isZip(head) || isEmptyZip(head))) {
+        if (isEpubZip(head)) return BookFormat.EPUB
+        return if (firstEntryName(head).lowercase().endsWith(".fb2")) BookFormat.FBZ else BookFormat.CBZ
+    }
 
     // A comic by its name goes by its bytes alone: a ZIP is a CBZ (or an EPUB), a RAR is not read (null), anything
     // else is read as a CBZ and fails there as a broken one does.
@@ -104,6 +114,13 @@ private fun startsWith(bytes: ByteArray, text: String, at: Int = 0): Boolean = a
 private fun isPdf(head: ByteArray): Boolean = ascii(head, 0, SNIFF_BYTES).contains("%PDF-")
 
 private fun isZip(head: ByteArray): Boolean = startsWith(head, "PK\u0003\u0004")
+
+/** The name of a ZIP's first entry, as far as `head` holds it (its local header: the name's length at 26, the name at 30). */
+private fun firstEntryName(head: ByteArray): String {
+    if (!isZip(head) || head.size < 30) return ""
+    val length = at(head, 26) or (at(head, 27) shl 8)
+    return ascii(head, 30, length)
+}
 
 /** A ZIP with no entries: its end record alone. */
 private fun isEmptyZip(head: ByteArray): Boolean = startsWith(head, "PK\u0005\u0006")

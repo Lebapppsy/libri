@@ -76,7 +76,12 @@ class FormatTest {
         assertEquals("cbz", sniffFormat(plainZip, "comic.cbz"))
         assertEquals("fbz", sniffFormat(plainZip, "tale.fb2.zip"))
         assertEquals("epub", sniffFormat(plainZip, "broken-mimetype.epub"))
-        assertNull(sniffFormat(plainZip, "photos.zip"))
+        // A plain zip is a comic (a chapter of manga comes as a zip of its pictures), unless a FictionBook is first in it.
+        assertEquals("cbz", sniffFormat(plainZip, "chapter 12.zip"))
+        assertEquals("cbz", sniffFormat(plainZip, "CHAPTER.ZIP"))
+        assertEquals("fbz", sniffFormat(zipEntry("tale.fb2", "<?xml"), "tale.zip"))
+        // Not by its bytes alone: a zip with no name to go by stays unknown.
+        assertNull(sniffFormat(plainZip, "photos"))
     }
 
     @Test fun letsMagicBytesWinOverAWrongExtension() {
