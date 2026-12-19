@@ -97,7 +97,8 @@ class ReflowBook(
         if (kept != null) {
             scanned = kept.get().toInt() == 1
             someScans = kept.get().toInt() == 1
-            stats = ReflowStats(kept.getFloat().coerceIn(4f, 40f), kept.getFloat().coerceIn(4f, 104f))
+            val body = kept.getFloat().coerceIn(4f, 40f)
+            stats = ReflowStats(body, kept.getFloat().coerceIn(4f, 104f), kept.getFloat().coerceIn(body, 40f), kept.getFloat().coerceIn(0f, 4000f))
         } else {
             val sample = if (pageCount <= SAMPLE) (0 until pageCount).toList() else (0 until SAMPLE).map { (it.toLong() * (pageCount - 1) / (SAMPLE - 1)).toInt() }.distinct()
             val read = ArrayList<PageText>()
@@ -109,7 +110,7 @@ class ReflowBook(
             scanned = scans > sample.size / 2
             someScans = scans > 0
             stats = if (read.any { it.lines.isNotEmpty() }) PageLayout.stats(read) else ReflowStats(10f, 12f)
-            made?.put(KIND, name, java.nio.ByteBuffer.allocate(FACTS).put((if (scanned) 1 else 0).toByte()).put((if (someScans) 1 else 0).toByte()).putFloat(stats.body).putFloat(stats.pitch).array())
+            made?.put(KIND, name, java.nio.ByteBuffer.allocate(FACTS).put((if (scanned) 1 else 0).toByte()).put((if (someScans) 1 else 0).toByte()).putFloat(stats.body).putFloat(stats.pitch).putFloat(stats.text).putFloat(stats.measure).array())
         }
         span = if (scanned) 1 else if (pageCount <= WHOLE) pageCount.coerceAtLeast(1) else SPAN
     }
@@ -382,7 +383,7 @@ class ReflowBook(
         return ScanPages.read(bytes)
     }
 
-    private fun scanName(p: Int): String = "$key-r$VERSION-s$p"
+    private fun scanName(p: Int): String = "$key-r$SCAN_VERSION-s$p"
 
     /** A page read from its picture now, and kept between openings: recognizing is the slowest thing reflow does. */
     private fun recognized(p: Int): PageText? {
@@ -420,6 +421,13 @@ class ReflowBook(
         val furniture = HashSet<String>()
         // The words of the pages each side, for telling a compound's hyphen from a line break's.
         val vocabulary = HashSet<String>()
+        // A page read from its picture has no type's size, only its lines' heights, in whatever scale the scan was saved
+        // at (a point of it may be a dot of the picture): what its text's size is, its own lines and its neighbors' say,
+        // not the book's pages of real text, of which there may be none. Measured against those every line of a scan
+        // saved large was a heading.
+        val read = synchronized(lock) { state.getOrElse(p) { OWN } } == DONE
+        val alike = ArrayList<PageText>()
+        if (read) alike.add(got)
         for (q in maxOf(0, p - 2)..minOf(pageCount - 1, p + 2)) {
             if (q == p) continue
             // A neighbor is never recognized for this: one not read yet is done without, and the page made again later.
@@ -427,8 +435,9 @@ class ReflowBook(
             if (other == null) { if (Math.abs(q - p) == 1) settled = false; continue }
             if (mine.isNotEmpty()) for (k in PageLayout.edges(other)) if (k in mine && k.length >= 2) furniture.add(k)
             if (Math.abs(q - p) == 1) for (l in other.lines) PageLayout.addWords(l.text, vocabulary)
+            if (read && synchronized(lock) { state.getOrElse(q) { OWN } } == DONE) alike.add(other)
         }
-        val blocks = PageLayout.analyze(got, p, stats, furniture, vocabulary)
+        val blocks = PageLayout.analyze(got, p, if (read && got.lines.isNotEmpty()) PageLayout.stats(alike) else stats, furniture, vocabulary)
         if (settled && pages.containsKey(p)) flows[p] = blocks else note.whole = false
         // Pages are kept only while their neighbors may ask for them.
         if (pages.size > KEPT_PAGES) for (q in pages.keys) if (Math.abs(q - p) > KEPT_PAGES / 2) drop(q)
@@ -477,13 +486,18 @@ class ReflowBook(
         const val ANCHOR = "pg"
         fun anchor(page: Int): String = "$ANCHOR$page"
 
-        /** Changes when what a chapter is made of changes, so chapters kept from an older Libri are made again. */
-        const val VERSION = 1
+        /**
+         * Changes when what a chapter is made of changes, so chapters kept from an older Libri are made again. (2: text set
+         * larger than most of a book's is told from headings.)
+         */
+        const val VERSION = 2
+        /** The same for a page read from its picture, the slowest thing to make again: it changes only with what is read. */
+        private const val SCAN_VERSION = 1
         private const val KIND = "reflow"
         private const val SCAN_KIND = "reflow-scan"
         private const val SAMPLE = 8
-        /** What is kept of the sample: two bytes and two numbers. */
-        private const val FACTS = 10
+        /** What is kept of the sample: two bytes and four numbers. */
+        private const val FACTS = 18
         /** A book of this many pages or fewer is one chapter: a paper reads without a break. */
         private const val WHOLE = 14
         private const val SPAN = 8

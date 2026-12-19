@@ -5,6 +5,9 @@ package libri.engine.layout
  * follows, boxes and table rows never cut. Pages that would draw nothing are no pages.
  */
 object Pager {
+    /** The most rows that go over to the next page to stay with what follows them: a heading is no longer. */
+    private const val KEPT_ROWS = 6
+
     /** Cuts the rows from row `from` on into pages. A page's end depends only on where it starts. */
     fun paginate(l: ChapterLayout, pageHeight: Float, from: Int = 0) {
         l.pageCount = 0
@@ -72,8 +75,13 @@ object Pager {
         if (flags[cut] and ChapterLayout.LAST != 0 && flags[cut] and ChapterLayout.FIRST == 0 && para[cut - 1] == para[cut]) cut--
         // An orphan: the row above the cut is its paragraph's first line, alone at the foot.
         if (cut - 1 > pageFirst && flags[cut - 1] and ChapterLayout.FIRST != 0 && flags[cut - 1] and ChapterLayout.LAST == 0 && para[cut] == para[cut - 1]) cut--
-        // A heading (or anything marked so) goes over with what follows it.
-        while (cut - 1 > pageFirst && flags[cut - 1] and ChapterLayout.KEEP_WITH_NEXT != 0) cut--
+        // A heading (or anything marked so) goes over with what follows it. Not a run of such rows too long to be one, or
+        // filling the page from its first row (text a book marks as a heading, a page of headings): that would leave this
+        // page a single line and the next no better, so it is cut where the page ends.
+        var kept = cut
+        while (kept - 1 > pageFirst && cut - kept <= KEPT_ROWS && flags[kept - 1] and ChapterLayout.KEEP_WITH_NEXT != 0) kept--
+        val whole = kept - 1 == pageFirst && flags[pageFirst] and ChapterLayout.KEEP_WITH_NEXT != 0
+        if (cut - kept <= KEPT_ROWS && !whole) cut = kept
         if (cut > pageFirst && flags[cut] and ChapterLayout.BAND != 0 && flags[cut] and ChapterLayout.BAND_START == 0) return i
         return if (cut > pageFirst) cut else i
     }

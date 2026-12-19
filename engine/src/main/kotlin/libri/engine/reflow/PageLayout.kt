@@ -14,8 +14,12 @@ package libri.engine.reflow
  *   4. blocks    prose rows become paragraphs; the rest, with the figures between them, become crops
  */
 
-/** The size of a document's body type and the usual distance between its baselines, in points. */
-class ReflowStats(@JvmField val body: Float, @JvmField val pitch: Float)
+/**
+ * The size of a document's body type and the usual distance between its baselines, in points; the largest size it sets
+ * text in (`text`, the body's unless a larger one carries text too): what is a heading by its size is larger than that;
+ * and how wide its lines of text run (`measure`, a column's width; 0 when not known): a line much shorter fills no column.
+ */
+class ReflowStats(@JvmField val body: Float, @JvmField val pitch: Float, @JvmField val text: Float = body, @JvmField val measure: Float = 0f)
 
 /** One piece of a page in reading order: a paragraph of some kind, or a part of the page kept as a picture. */
 class Block(@JvmField var kind: Int, @JvmField val page: Int) {
@@ -51,6 +55,8 @@ class Block(@JvmField var kind: Int, @JvmField val page: Int) {
     @JvmField var endsFull = false
     /** Whether the last line ended in a hyphen that was taken out, the word going on in the next block. */
     @JvmField var endsHyphen = false
+    /** The paragraph right over it in its column that its lines were told apart from: it does not go on from that one. */
+    @JvmField var cutFrom: Block? = null
     /** The leaf (column) of the page it came from, in reading order. */
     @JvmField var leaf = 0
 
@@ -97,7 +103,53 @@ object PageLayout {
             }
         }
         val pitch = (steps.maxByOrNull { it.value }?.key ?: Math.round(body * 4.8f)) / 4f
-        return ReflowStats(body.coerceIn(4f, 40f), pitch.coerceIn(body * 0.9f, body * 2.6f))
+        val size = body.coerceIn(4f, 40f)
+        val text = textSize(pages, bySize, body).coerceIn(size, 40f)
+        // How wide text's lines run: most are full, so the width four in five are no wider than.
+        val widths = ArrayList<Float>()
+        for (p in pages) for (l in p.lines) if (l.size >= body * (1f - SAME_SIZE) && l.size <= text * (1f + SAME_SIZE) && l.text.length >= 12) widths.add(l.right - l.left)
+        widths.sort()
+        val measure = if (widths.size >= 12) widths[widths.size * 4 / 5] else 0f
+        return ReflowStats(size, pitch.coerceIn(body * 0.9f, body * 2.6f), text, measure)
+    }
+
+    /**
+     * The largest size the pages set text in. A book may tell its story in one size and set what is said in another,
+     * smaller and the commoner of the two: the telling is no heading for being the larger. A size is text's when a good
+     * share of the letters are in it and its lines stand one under another, as a paragraph's do and a heading's do not.
+     * (A recognized line's size is its box's height, no type's: those are left out.)
+     */
+    private fun textSize(pages: List<PageText>, bySize: Map<Int, Int>, body: Float): Float {
+        var all = 0
+        for (v in bySize.values) all += v
+        for (k in bySize.keys.sortedDescending()) {
+            val size = k / 4f
+            if (size <= body * (1f + SAME_SIZE)) break
+            var chars = 0
+            var lines = 0
+            var inner = 0
+            for (p in pages) {
+                val alike = p.lines.filter { it.styles != null && Math.abs(it.size - size) <= size * SAME_SIZE }
+                for (l in alike) {
+                    chars += l.text.length
+                    lines++
+                    var above = false
+                    var below = false
+                    for (o in alike) {
+                        if (o === l || o.left >= l.right || o.right <= l.left) continue
+                        val d = o.baseline - l.baseline
+                        if (d > size * 0.7f && d < size * STACKED) below = true else if (-d > size * 0.7f && -d < size * STACKED) above = true
+                    }
+                    if (above && below) inner++
+                }
+            }
+            if (chars < all * TEXT_SHARE || lines < TEXT_LINES || inner < lines * TEXT_INNER) continue
+            // The commonest size among those alike.
+            var best = k
+            for ((o, n) in bySize) if (Math.abs(o - k) <= k * SAME_SIZE && n > (bySize[best] ?: 0)) best = o
+            return best / 4f
+        }
+        return body
     }
 
     /**
@@ -192,6 +244,23 @@ object PageLayout {
     private const val CROP_JOIN = 1.8f
     /** A figure's label is no longer than this. */
     private const val LABEL_CHARS = 48
+    /** A paragraph's last line fills its column only in a column this share of the text's measure wide. */
+    private const val FULL_SHARE = 0.6f
+    /** Sizes this near each other (a share of the size) are one size. */
+    private const val SAME_SIZE = 0.06f
+    /** A line this near under another (in its size) stands under it as a paragraph's next line does. */
+    private const val STACKED = 1.8f
+    /** A size is text's with this share of the letters looked at, this many lines, and this share of them between two others. */
+    private const val TEXT_SHARE = 0.12f
+    private const val TEXT_LINES = 8
+    private const val TEXT_INNER = 0.3f
+    /**
+     * A heading is no more than [HEAD_RUN] lines one under another (and under [HEAD_CHARS] letters when it is that many),
+     * and a column has fewer than [HEAD_ROWS] lines of headings of one size.
+     */
+    private const val HEAD_RUN = 4
+    private const val HEAD_CHARS = 300
+    private const val HEAD_ROWS = 8
     /** A block taken into another, to be dropped. */
     private const val GONE = -1
 
@@ -206,6 +275,10 @@ object PageLayout {
     private val EQ_NUMBER = Regex("^[\\[(]?\\s*(\\d{1,3}|[A-Z])([.\\-]\\d{1,3}){0,2}[a-z]?\\s*[\\])]$")
     private val PAGE_NUMBER = Regex("^[\\W_]*(page\\s*)?(\\d{1,4}|[ivxlc]{1,7})([\\s/]*(of|/)\\s*\\d{1,4})?[\\W_]*$", RegexOption.IGNORE_CASE)
     private val SECTION_NUMBER = Regex("^((\\d{1,2}|[IVX]{1,4}|[A-Z])(\\.\\d{1,2}){0,3}\\.?)\\s+\\p{Lu}")
+    /** A line that ends as an index's entry does: a comma and a page's number, or the last of several. */
+    private val INDEX_END = Regex(",\\s*\\d{1,4}([\u2013-]\\d{1,4})?n?[.,;]?\\s*$")
+    /** A line's first word with a number after it: "Chapter 12", "Part IV". */
+    private val COUNTED = Regex("^\\s*(\\p{Lu}\\p{L}{2,})\\s+(\\d{1,3}|[IVXLC]{1,6})\\b")
     private val LIST_MARK = Regex("^(\\[\\w{1,12}\\]|\\(?\\d{1,3}[.)]|\\(?[a-zA-Z][.)]|[\\u2022\\u2023\\u25E6\\u2043\\u2219\\u25AA\\u25CF\\u25CB\\u2013\\u2014*\\u00B7-])\\s")
 
     /** A figure or table region: its box and the lines it holds. */
@@ -237,6 +310,10 @@ object PageLayout {
         var cells = 0
         var kind = PROSE
         var level = 0
+        /** A heading for its size alone. */
+        var bySize = false
+        /** Set aside only for having few letters or none ("2007)."). */
+        var fewLetters = false
         var centered = false
         /** Ends with an equation's number at the column's right edge: the number, and where the row ends without it. */
         var numbered = false
@@ -248,6 +325,8 @@ object PageLayout {
 
     private class Analysis(val page: PageText, val index: Int, val stats: ReflowStats, val furniture: Set<String>, val vocabulary: Set<String>, val debug: LayoutDebug?) {
         val em = stats.body
+        /** The size a heading is larger than. */
+        val head = stats.text
         val lines = page.lines
         val regions = ArrayList<Region>()
         /** Lines a region holds are its own: not read as text. */
@@ -733,19 +812,23 @@ object PageLayout {
                 mathShare >= 0.2f && (words <= 3 || (leftOff > 1.5f && rightOff > 1.5f)) -> MATH
                 // Set apart from the column's edges, short, with an operator in it: a formula in text type.
                 leftOff > 2f && rightOff > 2f && words <= 5 && text.any { it == '=' || it == '\u2264' || it == '\u2265' || it == '\u2248' || it == '\u2261' || it == '<' || it == '>' } -> MATH
-                letters < solid * 0.5f && longWords == 0 -> ODD
-                words == 0 -> ODD
+                letters < solid * 0.5f && longWords == 0 -> { r.fewLetters = true; ODD }
+                words == 0 -> { r.fewLetters = true; ODD }
                 else -> PROSE
             }
-            if (r.kind != PROSE) return
-            // A heading: larger than the body, or a short bold row.
+            if (r.kind == PROSE) heading(r, solid, bold)
+        }
+
+        /** Whether a row of prose is a heading: larger than the text, or a short bold row. `solid`: its characters but spaces; `bold`: the bold ones. */
+        private fun heading(r: Row, solid: Int, bold: Int) {
+            val text = r.text
             val boldRow = bold > solid * 0.85f
             // (A recognized line's size is its box's height, taller for one raised figure: only plainly larger type is a heading.)
             val measured = r.pieces.all { it.styles == null }
-            if (measured) { if (r.size >= em * 1.45f && solid < 120) { r.kind = HEAD; r.level = if (r.size >= em * 1.9f) 1 else 2 }; return }
-            if (r.size >= em * 1.6f) { r.kind = HEAD; r.level = 1 }
-            else if (r.size >= em * 1.28f) { r.kind = HEAD; r.level = 2 }
-            else if (r.size >= em * 1.1f && solid < 120 && boldRow) { r.kind = HEAD; r.level = 2 }
+            if (measured) { if (r.size >= em * 1.45f && solid < 120) { r.kind = HEAD; r.level = if (r.size >= em * 1.9f) 1 else 2; r.bySize = true }; return }
+            if (r.size >= head * 1.6f) { r.kind = HEAD; r.level = 1; r.bySize = true }
+            else if (r.size >= head * 1.28f) { r.kind = HEAD; r.level = 2; r.bySize = true }
+            else if (r.size >= head * 1.1f && solid < 120 && boldRow) { r.kind = HEAD; r.level = 2 }
             else if (boldRow && solid < 90 && !text.trimEnd().endsWith('.') && !bodyIsBold) {
                 // "2 Method" is a section, "2.1 Setup" and an unnumbered bold line a part of one.
                 val number = SECTION_NUMBER.find(text)?.groupValues?.get(1)?.trimEnd('.')
@@ -809,6 +892,35 @@ object PageLayout {
             units.addAll(held)
             units.sortBy { if (it is Row) it.top else (it as Region).top }
             val colWidth = maxOf(em * 4f, colRight - colLeft)
+            largeText(rows)
+            // A paragraph's last line may be all figures ("2007)." after a line full to the edge): it is the paragraph's
+            // still, and no picture.
+            val down = rows.sortedBy { it.baseline }
+            for (i in 1 until down.size) {
+                val r = down[i]
+                val p = down[i - 1]
+                if (r.kind != ODD || !r.fewLetters || p.kind != PROSE || r.objects.isNotEmpty() || r.cells > 0) continue
+                if (Math.abs(r.size - p.size) > p.size * SAME_SIZE || r.baseline - p.baseline > stats.pitch * 1.3f * (p.size / em).coerceAtLeast(1f)) continue
+                if (r.left > p.left + em * 8f || r.left >= p.right || roomFor(p, r, colRight)) continue
+                r.kind = PROSE
+            }
+            // And one standing alone among the text in type of its own, by no figure and no other such row (an index's
+            // "A", a printing's "10 9 8 7 6"): read as text, a heading if its size says so. It needs no picture.
+            val reach = stats.pitch * CROP_JOIN
+            for (i in down.indices) {
+                val r = down[i]
+                if (r.kind != ODD || !r.fewLetters || r.objects.isNotEmpty() || r.cells > 0 || r.pieces.any { it.styles == null }) continue
+                val above = down.getOrNull(i - 1)
+                val below = down.getOrNull(i + 1)
+                if (above != null && above.kind != PROSE && above.kind != HEAD && r.baseline - above.baseline < reach * 1.5f) continue
+                if (below != null && below.kind != PROSE && below.kind != HEAD && below.baseline - r.baseline < reach * 1.5f) continue
+                if (held.any { r.top < it.bottom + reach && r.bottom > it.top - reach }) continue
+                var solid = 0
+                var bold = 0
+                for (k in r.text.indices) if (r.text[k] != ' ') { solid++; if (r.styles[k].toInt() and TextLine.BOLD != 0) bold++ }
+                r.kind = PROSE
+                heading(r, solid, bold)
+            }
             // A short row beside a figure is a label of it (a row's name, an axis's), not a paragraph.
             for (row in rows) {
                 if (row.kind != PROSE && row.kind != HEAD) continue
@@ -910,15 +1022,63 @@ object PageLayout {
             }
         }
 
+        /**
+         * Text set large is text still: rows taken for headings by their size alone, of one size, that are more than a
+         * column has of headings, or stand one under another as a paragraph's lines do, are prose. (A book whose few
+         * pages looked at missed that size would else be all headings.)
+         */
+        private fun largeText(rows: List<Row>) {
+            val heads = rows.filter { it.kind == HEAD && it.bySize }.sortedBy { it.baseline }
+            if (heads.size < HEAD_RUN) return
+            for (h in heads) {
+                if (h.kind != HEAD) continue
+                val alike = heads.filter { it.kind == HEAD && Math.abs(it.size - h.size) <= h.size * SAME_SIZE }
+                var prose = alike.size >= HEAD_ROWS
+                var from = 0
+                for (i in 1..alike.size) {
+                    if (i < alike.size && alike[i].baseline - alike[i - 1].baseline < h.size * STACKED) continue
+                    // One run of lines, each under the last.
+                    var chars = 0
+                    for (k in from until i) chars += alike[k].text.length
+                    if (i - from > HEAD_RUN || (i - from == HEAD_RUN && chars >= HEAD_CHARS)) prose = true
+                    from = i
+                }
+                if (!prose) continue
+                // Among them a short bold line, when most are not bold, is a heading still.
+                val bold = alike.map { a -> a.text.indices.count { a.text[it] != ' ' && a.styles[it].toInt() and TextLine.BOLD != 0 } }
+                val solid = alike.map { a -> a.text.count { it != ' ' } }
+                val mostlyBold = alike.indices.count { bold[it] > solid[it] * 0.85f } * 2 > alike.size
+                for ((k, a) in alike.withIndex()) {
+                    a.kind = PROSE
+                    if (!mostlyBold && bold[k] > solid[k] * 0.85f && solid[k] < 120) { a.kind = HEAD; a.bySize = false }
+                }
+            }
+        }
+
         /** Rows of prose (or of one heading) as paragraphs: where each starts is told from the space above it and where its first line stands. */
         private fun paragraphs(rows: List<Row>, colLeft: Float, colRight: Float, leaf: Int) {
             if (rows[0].kind == HEAD) { text(rows, Block.HEADING, colLeft, colRight, leaf).also { it.level = rows.minOf { r -> r.level } }; return }
+            // A line that looks centered alone (as far from one edge as from the other) is not when it starts near where
+            // the line over or under it does and that one is not: both are set in from the left (a quotation, a name under it).
+            var again = true
+            while (again) {
+                again = false
+                for (i in rows.indices) {
+                    if (!rows[i].centered) continue
+                    for (k in intArrayOf(i - 1, i + 1)) {
+                        val o = rows.getOrNull(k) ?: continue
+                        if (!o.centered && Math.abs(o.left - rows[i].left) < em * 2.5f && Math.abs(o.baseline - rows[i].baseline) < stats.pitch * 1.6f * (rows[i].size / em).coerceAtLeast(1f)) { rows[i].centered = false; again = true; break }
+                    }
+                }
+            }
             // Lines of unlike lengths about one middle are centered, the longest of them too (which reaches both edges).
+            // Not lines that mostly start at one place: those are a block set in from both sides, under a centered line.
             if (rows.size >= 2 && rows.size <= 12) {
                 var middle = 0f
                 for (r in rows) middle += (r.left + r.right) / 2f
                 middle /= rows.size
-                if (rows.all { Math.abs((it.left + it.right) / 2f - middle) < em * 1.2f } && rows.maxOf { it.left } - rows.minOf { it.left } > em * 2f) for (r in rows) r.centered = true
+                val aligned = rows.count { r -> rows.any { it !== r && Math.abs(it.left - r.left) < em * 0.3f } }
+                if (aligned * 2 <= rows.size && rows.all { Math.abs((it.left + it.right) / 2f - middle) < em * 1.2f } && rows.maxOf { it.left } - rows.minOf { it.left } > em * 2f) for (r in rows) r.centered = true
             }
             // The usual step between these rows' baselines.
             val steps = ArrayList<Float>()
@@ -929,18 +1089,50 @@ object PageLayout {
             var atEdge = 0
             var setIn = 0
             for (r in rows) if (!r.centered) { if (r.left - edge < em * 0.5f) atEdge++ else if (r.left - edge < em * 5f) setIn++ }
-            val hanging = setIn > atEdge && atEdge > 0
             val right = rows.maxOf { it.right }
+            // The same told from where lines were broken, when most start at the edge (a dialogue, each speaker's turn
+            // starting there): in a hanging paragraph a line set in follows a full line, and a line at the edge a line
+            // stopped short of the room its first word needed; set the usual way it is the other way round.
+            var hung = 0
+            var usual = 0
+            var wrappedIn = 0
+            for (i in 1 until rows.size) {
+                val r = rows[i]
+                val p = rows[i - 1]
+                if (r.centered || p.centered || r.baseline - p.baseline > pitch * 1.3f) continue
+                val off = r.left - edge
+                val full = !roomFor(p, r, right)
+                if (off < em * 0.5f) { if (full) usual++ else hung++ }
+                else if (off < em * 5f && p.left - edge < em * 0.5f) { if (full) { hung++; wrappedIn++ } else usual++ }
+            }
+            // (More lines set in than at the edge says it too, where the breaks do not say otherwise: a summary set in
+            // over text set the usual way is not a list.)
+            // An index says it by its lines' ends: most stop at a page's number after a comma. Each line at its edge is
+            // an entry, and each set in under a line that was ended one of its own.
+            val index = rows.size >= 6 && rows.count { INDEX_END.containsMatchIn(it.text) } * 5 >= rows.size * 3
+            val hanging = index || (setIn > atEdge && atEdge > 0 && hung >= usual) || (wrappedIn >= 2 && hung >= usual * 2 + 1)
+            // Lines that start with one word and a number each ("Chapter 1", "Chapter 2"; a table of contents) are each
+            // an entry, whatever their lengths say: three or more of them, and a good share of the lines (two lines of
+            // prose may start "Figure 2" and "Figure 3" by chance).
+            val counted = HashMap<String, Int>()
+            val counts = arrayOfNulls<String>(rows.size)
+            for ((i, r) in rows.withIndex()) COUNTED.find(r.text)?.let { counts[i] = it.groupValues[1]; counted[it.groupValues[1]] = (counted[it.groupValues[1]] ?: 0) + 1 }
             var start = 0
+            // The paragraph made last, and whether the cut that ended it was sure (not hanging lines' every line at the edge).
+            var last: Block? = null
+            var sure = false
             for (i in 1..rows.size) {
                 var cut = i == rows.size
+                var entry = false
                 if (!cut) {
                     val r = rows[i]
                     val p = rows[i - 1]
                     val off = r.left - edge
                     val pOff = p.left - edge
                     val markHere = LIST_MARK.containsMatchIn(r.text)
+                    entry = counts[i] != null && !r.centered && (counted[counts[i]!!] ?: 0).let { it >= 3 && it * 5 >= rows.size * 2 }
                     cut = when {
+                        entry -> true
                         // Centered lines one under the other are one centered block; next to other lines they stand apart.
                         r.centered != p.centered -> true
                         r.baseline - p.baseline > pitch * 1.3f -> true
@@ -949,24 +1141,78 @@ object PageLayout {
                         cutWord(p.text) && r.text.firstOrNull()?.isLowerCase() == true -> false
                         // A list's next item: its mark, after a finished sentence or further out than the line before.
                         markHere && (endsSentence(p.text) || r.left < p.left - em * 0.4f) -> true
-                        hanging -> off < em * 0.5f
+                        // Hanging: a line at the edge starts one, and a line set in after a line ended short (an entry
+                        // under another in an index) is one of its own.
+                        hanging -> off < em * 0.5f || ended(rows, i, colLeft)
                         // An item's own lines stand further in than its mark.
                         off > em * 0.7f && i - 1 == start && LIST_MARK.containsMatchIn(p.text) -> false
-                        off > em * 0.7f && off < em * 5f && pOff < em * 0.5f -> true
-                        // The line before stops short and ends a sentence; this one starts one.
-                        p.right < right - em * 3f && endsSentence(p.text) && startsSentence(r.text) -> true
-                        else -> false
+                        // Set in after a line at the edge: a new paragraph, unless it goes on in small letters or figures
+                        // from a line that was filled (an index's entry gone over the line).
+                        off > em * 0.7f && off < em * 5f && pOff < em * 0.5f -> !(goesOn(r.text) && !roomFor(p, r, right))
+                        // The line before stops short, with room for this one's first word, and ends a sentence; this one starts one.
+                        p.right < right - em * 3f && endsSentence(p.text) && startsSentence(r.text) && roomFor(p, r, right) -> true
+                        // The line before was ended with room to spare (an entry in a list, a line of verse).
+                        else -> ended(rows, i, colLeft)
                     }
                 }
                 if (cut) {
                     val part = rows.subList(start, i)
                     val b = text(part, Block.PARA, colLeft, colRight, leaf)
                     b.opensFlush = !hanging && part[0].left - edge < em * 0.5f && !part[0].centered
-                    b.endsFull = part[part.size - 1].right > colRight - em * 1.5f
+                    // Its last line reaches the column's edge, in a column as wide as text's are: on a page of a few
+                    // short lines the longest of them is the edge, and fills nothing.
+                    b.endsFull = part[part.size - 1].right > colRight - em * 1.5f && part[part.size - 1].right - colLeft > stats.measure * FULL_SHARE
                     b.centered = part.all { it.centered }
+                    if (sure) b.cutFrom = last
+                    last = b
+                    sure = !hanging || entry || index
                     start = i
                 }
             }
+        }
+
+        /**
+         * Whether the row before row `i` was ended, not filled: the rows near it run on well past where it stops, by more
+         * than this row's first word and half as much again (a word's width is only guessed from its row's). Rows that
+         * all stop short together are a narrow measure (text beside a picture), not ended lines.
+         */
+        private fun ended(rows: List<Row>, i: Int, colLeft: Float): Boolean {
+            val p = rows[i - 1]
+            val r = rows[i]
+            var near = -Float.MAX_VALUE
+            var others = 0
+            for (k in maxOf(0, i - 4) until minOf(rows.size, i + 3)) if (k != i - 1) {
+                near = maxOf(near, rows[k].right)
+                if (Math.abs(rows[k].right - p.right) < em) others++
+            }
+            val t = r.text.trimStart()
+            if (t.isEmpty() || r.right <= r.left) return false
+            var word = 0
+            while (word < t.length && t[word] != ' ') word++
+            val reach = p.right + (word + 1) * (r.right - r.left) / t.length * 1.5f + em
+            if (reach < near) return true
+            // Or it stops well short of where the book's lines of text run to, with nothing standing in its way there
+            // and no line near it stopping where it does (a list of short lines: a table of contents, an address).
+            val edge = colLeft + stats.measure * 0.9f
+            if (stats.measure <= 0f || others > 0 || reach >= edge) return false
+            for (l in lines) if (l.left > p.right - 1f && l.left < edge && l.bottom > p.top && l.top < p.bottom) return false
+            for (g in regions) if (g.left > p.right - 1f && g.left < edge && g.bottom > p.top && g.top < p.bottom) return false
+            return true
+        }
+
+        /** Whether a line reads as going on from the one before: it starts with a small letter or a figure, and is no list's item. */
+        private fun goesOn(text: String): Boolean {
+            val c = text.trimStart().firstOrNull() ?: return false
+            return (c.isLowerCase() || c.isDigit()) && !LIST_MARK.containsMatchIn(text)
+        }
+
+        /** Whether row `p` had room at its end for the first word of `r`, the row under it: then the line was ended, not filled. */
+        private fun roomFor(p: Row, r: Row, right: Float): Boolean {
+            val t = r.text.trimStart()
+            if (t.isEmpty() || r.right <= r.left) return true
+            var word = 0
+            while (word < t.length && t[word] != ' ') word++
+            return p.right + (word + 1) * (r.right - r.left) / t.length < right - em * 0.3f
         }
 
         /** Whether a line ends in a hyphen after a letter: a word cut in two. */
@@ -979,7 +1225,7 @@ object PageLayout {
             val s = t.trimEnd()
             if (s.isEmpty()) return false
             val c = s[s.length - 1]
-            return c == '.' || c == '!' || c == '?' || c == ':' || c == '\u201D' || c == '"' || c == ')' && s.length > 1 && (s[s.length - 2] == '.')
+            return c == '.' || c == '!' || c == '?' || c == ':' || c == '\u201D' || c == '"' || (c == ')' || c == ']') && s.length > 1 && (s[s.length - 2] == '.')
         }
 
         private fun startsSentence(t: String): Boolean {
@@ -1020,7 +1266,8 @@ object PageLayout {
             b.text = sb.toString()
             b.styles = styles.copyOf(n)
             b.size = rows[0].size
-            b.small = rows[0].size < em * 0.93f
+            // (A recognized line's size is its box's height, a tenth out either way: only plainly smaller is small.)
+            b.small = rows[0].size < em * (if (rows[0].pieces.all { it.styles == null }) 0.8f else 0.93f)
             b.centered = rows.all { it.centered }
             out.add(b)
             debug?.add(if (kind == Block.HEADING) "head" else "para", b.left, b.top, b.right, b.bottom)

@@ -294,6 +294,20 @@ class LayoutTest {
         assertEquals(1, l.pageOfRow(4)); assertEquals(0, l.pageOfRow(3))
     }
 
+    // A heading goes over the page with what follows it; one longer than a page cannot (a book that marks its text as a
+    // heading, a reflowed PDF that took large type for one), and fills its pages as text does. It used to leave each
+    // page a single line.
+    @Test fun aHeadingLongerThanAPageFillsItsPages() {
+        val css = "p{margin:0}h2{margin:0;font-size:16px;line-height:20px;font-weight:normal;text-align:left}"
+        val (l, _, _) = layout("<h2>${"aaaa bbbb ".repeat(14).trim()}</h2><p>cccc</p>", 80f, css, 100f)
+        assertTrue("a line a row: ${l.rowCount}", l.rowCount >= 14)
+        for (p in 0 until l.pageCount - 1) assertTrue("page $p holds ${l.pageRow[p + 1] - l.pageRow[p]} rows", l.pageRow[p + 1] - l.pageRow[p] >= 4)
+        // A heading of one line at a page's foot still goes over with its paragraph.
+        val (short, _, _) = layout("<p>${"aaaa bbbb ".repeat(4).trim()}</p><h2>cccc</h2><p>${"dddd eeee ".repeat(3).trim()}</p>", 80f, css, 100f)
+        assertEquals(2, short.pageCount)
+        assertEquals("the heading starts page 2", 4, short.pageRow[1])
+    }
+
     @Test fun obeysAForcedBreakAndStartsAtALaterParagraph() {
         val body = "<p>aa</p><p class=\"n\">bb</p><p>cc</p>"
         val (l, session, _) = layout(body, 80f, "p{margin:0}.n{page-break-before:always}")

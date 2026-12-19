@@ -150,6 +150,91 @@ class ReflowTest {
         assertTrue("crop/p0_" in String(one.chapterBytes(0), Charsets.UTF_8))
     }
 
+    // A book that tells its story in one size and sets what was said in another, smaller and more of it (a therapist's
+    // sessions, an interview): the telling is text too. Taken for headings, it filled a screen with each line.
+    @Test fun textSetLargerThanMostOfABookIsNoHeading() {
+        val said = StringBuilder()
+        for (i in 0 until 40) said.append(line(90, 720 - i * 10, "Pt: what was said in the session, line $i of it, set small and to the edge", 8))
+        val told = StringBuilder()
+        told.append(line(72, 720, "Assessment", 13, "F2"))
+        told.append(line(90, 700, "The telling starts here, set in at its first line and larger than what", 11))
+        for (i in 1 until 14) told.append(line(72, 700 - i * 13, "was said: line $i of it runs on to the column's edge as the others do", 11))
+        told.append(line(72, 700 - 14 * 13, "and here it ends.", 11))
+        for (i in 0 until 12) told.append(line(90, 490 - i * 10, "Th: more of what was said, line $i, set small and to the edge again", 8))
+        val pdf = PdfPageText(ArraySource(pdf(listOf(said.toString(), told.toString()))))
+        val pages = listOf(pdf.read(0)!!.page, pdf.read(1)!!.page)
+        val stats = PageLayout.stats(pages)
+        assertEquals("most letters are in the small size", 8f, stats.body, 0.1f)
+        assertEquals("and the larger is text's too", 11f, stats.text, 0.1f)
+        val blocks = PageLayout.analyze(pages[1], 1, stats)
+        assertEquals("the one heading", listOf("Assessment"), blocks.filter { it.kind == Block.HEADING }.map { it.text })
+        val telling = blocks.single { it.kind == Block.PARA && it.text.startsWith("The telling") }
+        assertTrue("one paragraph of all its lines: ${telling.text}", "line 13 of it" in telling.text && telling.text.endsWith("and here it ends."))
+    }
+
+    // And where the few pages looked at missed that size: lines enough of one large size, one under another, are a
+    // paragraph whatever the book's commonest size says; a line or two are a heading still.
+    @Test fun manyLargeLinesOneUnderAnotherAreTextAndAFewAreAHeading() {
+        val small = StringBuilder()
+        for (i in 0 until 40) small.append(line(72, 720 - i * 12, "the book's commonest size, line $i, running on to the column's edge"))
+        val stats = PageLayout.stats(listOf(read(pdf(listOf(small.toString())))))
+        val large = StringBuilder()
+        large.append(line(72, 720, "A Heading in Large Type", 14, "F2"))
+        for (i in 0 until 3) large.append(line(72, 690 - i * 12, "text under the heading, line $i, running on to the column's edge"))
+        for (i in 0 until 9) large.append(line(72, 630 - i * 17, "large text, line $i of it, running on to the edge", 14))
+        val blocks = PageLayout.analyze(read(pdf(listOf(large.toString()))), 0, stats)
+        assertEquals(listOf("A Heading in Large Type"), blocks.filter { it.kind == Block.HEADING }.map { it.text })
+        assertTrue("the nine lines are text", blocks.any { it.kind == Block.PARA && "large text, line 0" in it.text && "large text, line 8" in it.text })
+    }
+
+    // What two people said, each turn starting at the edge and going on set in: a paragraph a turn, not one for every
+    // line set in with the next turns run into it.
+    @Test fun aSpeakersTurnStartsAtTheEdgeAndGoesOnSetIn() {
+        val s = StringBuilder()
+        s.append(line(90, 700, "Th: Can you tell me of a time when you had a conflict, so we can see how it"))
+        s.append(line(108, 688, "affects your symptoms?"))
+        s.append(line(90, 676, "Pt: If I ever get in a conflict with someone I get a headache, and then it"))
+        s.append(line(108, 664, "goes on for a day."))
+        s.append(line(90, 652, "Th: Can you describe a time this happened?"))
+        s.append(line(90, 640, "Pt: It happens with my husband sometimes."))
+        s.append(line(90, 628, "Th: Can you tell me of a time when that happened with him, so we can look"))
+        s.append(line(108, 616, "at it together?"))
+        val page = read(pdf(listOf(s.toString())))
+        val turns = PageLayout.analyze(page, 0, PageLayout.stats(listOf(page))).filter { it.kind == Block.PARA }.map { it.text }
+        assertEquals(turns.toString(), 5, turns.size)
+        assertEquals("Th: Can you tell me of a time when you had a conflict, so we can see how it affects your symptoms?", turns[0])
+        assertEquals("Pt: It happens with my husband sometimes.", turns[3])
+        assertTrue(turns[4].endsWith("so we can look at it together?"))
+    }
+
+    // A paragraph's last line may hold no word ("2007)." after a line full to the edge), and an index's entry go over
+    // the line in figures alone: text, not pictures of it.
+    @Test fun aLastLineOfFiguresIsTheParagraphsText() {
+        val s = StringBuilder()
+        s.append(line(72, 700, "Her tolerance of anxiety is built first, in the graded way described in chapter"))
+        s.append(line(72, 688, "fifteen and elsewhere (Davanloo 1995; Whittemore 1996; Abbass and Bechard"))
+        s.append(line(72, 676, "2007)."))
+        s.append(line(90, 664, "A new paragraph follows it, set in, and runs on to the edge of the column"))
+        s.append(line(72, 652, "and to its end."))
+        val page = read(pdf(listOf(s.toString())))
+        val blocks = PageLayout.analyze(page, 0, PageLayout.stats(listOf(page)))
+        assertTrue("no picture: ${blocks.map { it.kind }}", blocks.none { it.kind == Block.CROP })
+        assertTrue(blocks.first { it.kind == Block.PARA }.text.endsWith("Abbass and Bechard 2007)."))
+    }
+
+    // A table of contents: each entry a line of its own, the long ones too, and written so (the writer joins a full line
+    // to the one under it only where the page did not tell them apart).
+    @Test fun aListOfChaptersIsALineEach() {
+        val s = StringBuilder()
+        s.append(line(72, 700, "Chapter 1 Attachment Trauma, Transference, and Countertransference at Its Start"))
+        s.append(line(72, 688, "Chapter 2 Unconscious Anxiety and Defenses"))
+        s.append(line(72, 676, "Chapter 3 Spectra of Suitable Patients"))
+        s.append(line(72, 664, "Chapter 4 Complex Transference Feelings and the Unconscious Alliance of Both"))
+        s.append(line(72, 652, "Chapter 5 Somatic Experience of Emotions"))
+        val xml = String(book(pdf(listOf(s.toString()))).chapterBytes(0), Charsets.UTF_8)
+        for (n in 1..5) assertTrue("chapter $n starts a line: $xml", Regex("<p[^>]*>(<[^>]+>)*Chapter $n ").containsMatchIn(xml))
+    }
+
     @Test fun aBookOfChaptersLosesNoWordAndSaysNoneTwice() {
         // Twenty pages, a sentence running over every page's end: each chapter finishes what its last page left open.
         val pages = (0 until 20).map { p ->
@@ -336,7 +421,7 @@ class ReflowTest {
         assertEquals(0, seen.current.number)
         assertEquals(40, seen.current.of)
         // Only the chapter the reader is in was made: the rest of the book waits for the reader.
-        assertEquals(listOf("reflow/-r1-book", "reflow/-r1-1200-c0"), made.files.keys.filter { it.startsWith("reflow/") })
+        assertEquals(listOf("reflow/-r2-book", "reflow/-r2-1200-c0"), made.files.keys.filter { it.startsWith("reflow/") })
         assertTrue(r.goToPage(19))
         assertEquals(19, seen.current.number)
         assertEquals(book.chapterOfPage(19), seen.current.chapter)
@@ -354,11 +439,11 @@ class ReflowTest {
         val made = Kept()
         val book = book(pdf(pages), made = made, ahead = { it.run() })
         book.near(3)
-        assertEquals(listOf("reflow/-r1-1200-c1"), made.files.keys.filter { "-c" in it })
+        assertEquals(listOf("reflow/-r2-1200-c1"), made.files.keys.filter { "-c" in it })
         book.near(5)
         assertEquals("once", 1, made.files.keys.count { "-c" in it })
         book.near(17)
-        assertEquals(listOf("reflow/-r1-1200-c1", "reflow/-r1-1200-c3"), made.files.keys.filter { "-c" in it })
+        assertEquals(listOf("reflow/-r2-1200-c1", "reflow/-r2-1200-c3"), made.files.keys.filter { "-c" in it })
         // Not while the book rests, and not once it is closed.
         book.rest()
         book.close()
@@ -424,6 +509,16 @@ class ReflowTest {
         assertEquals(emptyList<Int>(), text.read)
     }
 
+    // A scan may be saved with a dot of its picture for a point (a phone's scanner app does): its lines are three times
+    // as tall in points as a book's text, and text all the same. Measured against a book's ten points every line was a
+    // heading, and a screen held one.
+    @Test fun aScanSavedLargeReadsAsTextNotHeadings() {
+        val book = book(scans(6), Phone(scale = 3f))
+        val xml = String(book.chapterBytes(2), Charsets.UTF_8)
+        assertTrue("no heading: $xml", "<h1" !in xml && "<h2" !in xml && "<h3" !in xml)
+        assertTrue("its lines are text: $xml", Regex("<p[^>]*>Scan 2 line 0 ").containsMatchIn(xml) && "Scan 2 line 3 of the words" in xml)
+    }
+
     @Test fun aRecognizedPageIsKeptBetweenOpenings() {
         val made = Kept()
         val first = Phone()
@@ -460,7 +555,7 @@ class ReflowTest {
         phone.onRead = { book.close() }
         book.chapterBytes(3)
         assertEquals(listOf(3), phone.read)
-        assertEquals("nothing kept from a closing book but what was known of it before", listOf("reflow/-r1-book"), made.files.keys.toList())
+        assertEquals("nothing kept from a closing book but what was known of it before", listOf("reflow/-r2-book"), made.files.keys.toList())
     }
 
     @Test fun aSearchPassesOverPagesNotReadYetAndReadsNone() {
@@ -531,7 +626,7 @@ class ReflowTest {
     }
 
     /** The phone's part stood in for: each page "recognized" is four lines that name it, and is noted. */
-    private class Phone(private val failing: Set<Int> = emptySet(), private val head: String? = null) : ReflowPlatform {
+    private class Phone(private val failing: Set<Int> = emptySet(), private val head: String? = null, private val scale: Float = 1f) : ReflowPlatform {
         val read = ArrayList<Int>()
         var onRead: (() -> Unit)? = null
         override fun picture(page: Int, left: Float, top: Float, right: Float, bottom: Float, width: Int): ByteArray? = null
@@ -540,12 +635,13 @@ class ReflowTest {
             onRead?.invoke()
             if (page in failing) return null
             val lines = ArrayList<TextLine>()
-            if (head != null) lines.add(TextLine(200f, 30f, 400f, 42f, 39f, 12f, head, null))
+            val k = scale
+            if (head != null) lines.add(TextLine(200f * k, 30f * k, 400f * k, 42f * k, 39f * k, 12f * k, head, null))
             for (i in 0 until 4) {
                 val y = 100f + i * 16f
-                lines.add(TextLine(72f, y, 520f, y + 12f, y + 9f, 12f, "Scan $page line $i of the words that fill the line to the page's edge.", null))
+                lines.add(TextLine(72f * k, y * k, 520f * k, (y + 12f) * k, (y + 9f) * k, 12f * k, "Scan $page line $i of the words that fill the line to the page's edge.", null))
             }
-            return ScanPage(612f, 792f, lines, GrayPage(8, 8, ByteArray(64) { 255.toByte() }))
+            return ScanPage(612f * k, 792f * k, lines, GrayPage(8, 8, ByteArray(64) { 255.toByte() }))
         }
     }
 

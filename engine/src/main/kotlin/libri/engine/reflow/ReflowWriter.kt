@@ -47,7 +47,12 @@ internal class ReflowWriter(private val pictureWidth: Int) {
                 Block.PARA -> {
                     if (skip) { skip = false; continue }
                     val open = para
-                    if (open != null && continues(open, paraText, b, open.page == b.page && open.leaf == b.leaf, indents(paraPage, blocks))) {
+                    // Right under the open paragraph in its own column, with a line's space between them and nothing in
+                    // it (no figure, no note): the page itself sets it apart.
+                    // So do its lines, when the page's reading told it from the paragraph over it.
+                    val apart = open != null && (b.cutFrom === open ||
+                        (open.page == b.page && open.leaf == b.leaf && waiting.isEmpty() && !open.endsHyphen && b.top - open.bottom > open.size * SPACE_APART))
+                    if (open != null && !apart && continues(open, paraText, b, open.page == b.page && open.leaf == b.leaf, indents(paraPage, blocks))) {
                         if (!open.endsHyphen && paraLength > 0) add(" ", ByteArray(1))
                         if (anchor >= 0) { paraAnchors.add(intArrayOf(paraLength, anchor)); anchor = -1 }
                         add(b)
@@ -284,6 +289,9 @@ internal class ReflowWriter(private val pictureWidth: Int) {
     }
 
     companion object {
+        /** Space between two blocks of text, in the upper one's size, that is a blank line's and no line's own. */
+        private const val SPACE_APART = 0.8f
+
         /**
          * Whether paragraph `start` is `end` going on after a column's or a page's end (or, `sameLeaf`, after a figure
          * set between its lines). `indents`: whether paragraphs hereabouts start with their first line set in, so one

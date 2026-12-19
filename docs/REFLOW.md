@@ -42,6 +42,28 @@ tools/kc.sh desk pdftext paper.pdf 3         page 3's lines with their places
 tools/kc.sh desk pdfbook paper.pdf           the whole book reflowed and laid out: chapters, pages, times
 ```
 
+## What is text and what is a heading
+
+A heading is told by its size, and that went wrong in two ways that each left a screen holding a single line (the
+typesetter keeps a heading with what follows it, so a heading as long as a chapter could be cut nowhere):
+
+- **A book set in two sizes.** A book of sessions or interviews tells its story in one size and sets what was said in
+  another, smaller and more of it. The commonest size was the small one, so the telling was all headings. Now the
+  largest size that carries text is found too (`ReflowStats.text`: a good share of the letters, in lines that stand one
+  under another as a paragraph's do), and a heading by size is larger than that. Where the few pages looked at missed
+  it, lines enough of one large size are text all the same (`largeText`).
+- **A scan saved large.** A page read from its picture has no type's size, only its lines' heights, in whatever scale the
+  file gives its pages (a scanner app may make a dot of the picture a point). Those were measured against ten points,
+  the size of a book's text, so a scan saved large was all headings. Now a recognized page is measured against its own
+  lines and its neighbors'.
+
+And whatever a book says, the page cutter no longer takes more than six rows over the page to stay with what follows
+(`Pager`): a run of headings longer than that, or filling the page, is cut where the page ends.
+
+With that: lines that hang (a speaker's turn starting at the edge and going on set in, an index's entry) are told from
+where their lines were broken; a line ended with room to spare is a line of its own (a table of contents, an address);
+a paragraph's last line of figures alone ("2007).") is text and no picture.
+
 ## Scans are read near the reader, never whole
 
 Recognizing a page is the one costly thing reflow does (the phone's processor at work for about a second), so it is
@@ -75,7 +97,8 @@ rationed (`ReflowBook.near`):
 `ReflowTest` builds its PDFs in code: words and their places, two columns in order, a word cut at a line's end, a
 numbered formula, a ruled table, running heads, chapters that lose no word, a page's place and back, a picture's name
 and size, recognized lines, a protected file, a fraction in a line, an index under an exponent, a hanging sum, a
-figure's label, the reader counting the PDF's own pages and making only the chapter it is in, and the rationing of
+figure's label, text set larger than most of a book's, a speaker's turns, a list of chapters, a scan saved large, the
+reader counting the PDF's own pages and making only the chapter it is in, and the rationing of
 scans (what is read on opening, on a jump, on a page turn; what is kept and what is not; a search that reads nothing). On a computer, twenty-two papers (two columns, Type 1, Type 3 and
 composite fonts, scans with and without a text layer) agreed with `pdftotext` on 91 to 100 words in a hundred, and
 their reflowed pages were looked at one by one.
