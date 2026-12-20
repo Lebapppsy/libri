@@ -28,7 +28,8 @@ Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It b
 
 ## This fork
 
-A personal build of Libri (now on Libri 101) for reading only. It adds PDF reflow (below), opens a plain zip of pictures as a comic, keeps
+A personal build of Libri (now on Libri 101) for reading only. It adds PDF reflow (below) with a paper mode for
+scientific articles (no references, citation marks or publisher's lines), opens a plain zip of pictures as a comic, keeps
 three comic pages made each side of the one shown, and is in Android's share list for books. It has no audiobooks: the
 Listen shelf, the player, pairing and Media3 were taken out, and with them every permission but the network's.
 

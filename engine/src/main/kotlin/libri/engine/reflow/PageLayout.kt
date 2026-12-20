@@ -1023,27 +1023,29 @@ object PageLayout {
         }
 
         /**
-         * Text set large is text still: rows taken for headings by their size alone, of one size, that are more than a
-         * column has of headings, or stand one under another as a paragraph's lines do, are prose. (A book whose few
-         * pages looked at missed that size would else be all headings.)
+         * Text set large or bold is text still. Rows taken for headings that stand one under another as a paragraph's
+         * lines do, more of them than a heading has, are prose (a summary set in bold, a book's text in a size its few
+         * pages looked at missed); and so are rows taken for headings by their size alone, of one size, when there are
+         * more of them than a column has of headings.
          */
         private fun largeText(rows: List<Row>) {
-            val heads = rows.filter { it.kind == HEAD && it.bySize }.sortedBy { it.baseline }
+            val heads = rows.filter { it.kind == HEAD }.sortedBy { it.baseline }
             if (heads.size < HEAD_RUN) return
-            for (h in heads) {
+            var from = 0
+            for (i in 1..heads.size) {
+                if (i < heads.size && Math.abs(heads[i].size - heads[i - 1].size) <= heads[i - 1].size * SAME_SIZE &&
+                    heads[i].baseline - heads[i - 1].baseline < heads[i - 1].size * STACKED) continue
+                // One run of lines, each under the last.
+                var chars = 0
+                for (k in from until i) chars += heads[k].text.length
+                if (i - from > HEAD_RUN || (i - from == HEAD_RUN && chars >= HEAD_CHARS)) for (k in from until i) heads[k].kind = PROSE
+                from = i
+            }
+            val sized = heads.filter { it.kind == HEAD && it.bySize }
+            for (h in sized) {
                 if (h.kind != HEAD) continue
-                val alike = heads.filter { it.kind == HEAD && Math.abs(it.size - h.size) <= h.size * SAME_SIZE }
-                var prose = alike.size >= HEAD_ROWS
-                var from = 0
-                for (i in 1..alike.size) {
-                    if (i < alike.size && alike[i].baseline - alike[i - 1].baseline < h.size * STACKED) continue
-                    // One run of lines, each under the last.
-                    var chars = 0
-                    for (k in from until i) chars += alike[k].text.length
-                    if (i - from > HEAD_RUN || (i - from == HEAD_RUN && chars >= HEAD_CHARS)) prose = true
-                    from = i
-                }
-                if (!prose) continue
+                val alike = sized.filter { it.kind == HEAD && Math.abs(it.size - h.size) <= h.size * SAME_SIZE }
+                if (alike.size < HEAD_ROWS) continue
                 // Among them a short bold line, when most are not bold, is a heading still.
                 val bold = alike.map { a -> a.text.indices.count { a.text[it] != ' ' && a.styles[it].toInt() and TextLine.BOLD != 0 } }
                 val solid = alike.map { a -> a.text.count { it != ' ' } }

@@ -15,6 +15,7 @@ import libri.engine.place.Cfi
 import libri.engine.reflow.Block
 import libri.engine.reflow.GrayPage
 import libri.engine.reflow.PageLayout
+import libri.engine.reflow.PaperClean
 import libri.engine.reflow.PageText
 import libri.engine.reflow.ReflowBook
 import libri.engine.reflow.ReflowPlatform
@@ -233,6 +234,90 @@ class ReflowTest {
         s.append(line(72, 652, "Chapter 5 Somatic Experience of Emotions"))
         val xml = String(book(pdf(listOf(s.toString()))).chapterBytes(0), Charsets.UTF_8)
         for (n in 1..5) assertTrue("chapter $n starts a line: $xml", Regex("<p[^>]*>(<[^>]+>)*Chapter $n ").containsMatchIn(xml))
+    }
+
+    // ---- paper mode ----
+
+    /** A paper of two pages: its text with marks into its references, the references over the page's end, an appendix. */
+    private fun paperPdf(): ByteArray {
+        val one = StringBuilder()
+        one.append(line(72, 740, "A Paper About Queues", 18, "F2"))
+        one.append(line(72, 700, "Permission to make digital or hard copies of all or part of this work is granted"))
+        one.append(line(72, 688, "without fee provided that copies are not made for profit. Copyright 2016 ACM."))
+        one.append(line(72, 650, "1 Introduction", 12, "F2"))
+        one.append(line(90, 630, "Queues have been studied for decades [1, 2], and fast ones are hard to make, as"))
+        one.append(line(72, 618, "shown in [3]. Earlier work (Smith and Jones, 2019; Lee et al., 2020) made them"))
+        one.append(line(72, 606, "wait-free at a cost that later work [4] took away (see Figure 2) over the year."))
+        one.append(line(72, 570, "References", 12, "F2"))
+        one.append(line(72, 550, "[1] A. Smith and B. Jones. Queues that wait. In Proceedings of the Symposium"))
+        one.append(line(90, 538, "on Queues, pages 1-10, 2019."))
+        one.append(line(72, 526, "[2] C. Lee, D. Kim, and E. Park. Faster queues. Journal of Queues 4(2), 2020."))
+        val two = StringBuilder()
+        two.append(line(72, 740, "[3] F. Wu. Why fast queues are hard. Technical Report 12, University of Queues,"))
+        two.append(line(90, 728, "2018."))
+        two.append(line(72, 716, "[4] G. Chen and H. Liu. Wait-free at no cost. Transactions on Queues 9(1):"))
+        two.append(line(90, 704, "20-31, 2021."))
+        two.append(line(72, 670, "A Proofs", 12, "F2"))
+        two.append(line(90, 650, "The appendix starts here and is read: its proof takes the rest of the page and"))
+        two.append(line(72, 638, "ends with these words."))
+        return pdf(listOf(one.toString(), two.toString()))
+    }
+
+    // A paper read for what it says: the list of references is left out, over a page's end too, and what is to be read
+    // after it (an appendix) is not; the marks that point into the list go, but not one its sentence needs.
+    @Test fun paperModeLeavesOutTheReferencesAndTheMarksIntoThem() {
+        val whole = String(book(paperPdf()).chapterBytes(0), Charsets.UTF_8)
+        assertTrue("read whole, the references are there: $whole", "Faster queues" in whole && "[1, 2]" in whole && "Permission to make" in whole)
+        val xml = String(book(paperPdf(), paper = true).chapterBytes(0), Charsets.UTF_8)
+        assertTrue("the text stays: $xml", "A Paper About Queues" in xml && "Introduction" in xml)
+        assertTrue("no entry of the list: $xml", "Queues that wait" !in xml && "Faster queues" !in xml && "Why fast queues" !in xml && "at no cost. Transactions" !in xml)
+        assertTrue("nor its heading: $xml", ">References<" !in xml)
+        assertTrue("the appendix is read: $xml", "A Proofs" in xml && "ends with these words." in xml)
+        assertTrue("the marks are gone: $xml", "studied for decades, and fast" in xml && "Earlier work made them" in xml && "later work took away" in xml)
+        assertTrue("one its sentence needs stays, and what is no citation: $xml", "shown in [3]." in xml && "(see Figure 2)" in xml)
+        assertTrue("the publisher's lines are gone: $xml", "Permission to make" !in xml && "Copyright 2016" !in xml)
+        // The second page's number still finds its place.
+        assertTrue(xml, "id=\"pg1\"" in xml)
+    }
+
+    // "Bibliography" as a line of a table of contents is no heading over a list: the lines after it are read.
+    @Test fun paperModeReadsATableOfContentsThrough() {
+        val one = StringBuilder()
+        one.append(line(72, 740, "Contents", 18, "F2"))
+        one.append(line(72, 700, "Chapter 1: The Queue"))
+        one.append(line(72, 676, "Chapter 2: The Stack"))
+        one.append(line(72, 652, "Bibliography"))
+        one.append(line(72, 628, "Index"))
+        one.append(line(72, 604, "About the Author"))
+        val xml = String(book(pdf(listOf(one.toString())), paper = true).chapterBytes(0), Charsets.UTF_8)
+        assertTrue(xml, "Bibliography" in xml && "Index" in xml && "About the Author" in xml)
+    }
+
+    // The two are kept apart: a chapter made in paper mode is not the one given when the PDF is read whole again.
+    @Test fun paperModeKeepsItsChaptersUnderTheirOwnNames() {
+        val made = Kept()
+        book(paperPdf(), made = made, paper = true).chapterBytes(0)
+        book(paperPdf(), made = made).chapterBytes(0)
+        val chapters = made.files.keys.filter { it.endsWith("-c0") }
+        assertEquals(chapters.toString(), 2, chapters.size)
+        assertTrue("Faster queues" in String(book(paperPdf(), made = made).chapterBytes(0), Charsets.UTF_8))
+        assertTrue("Faster queues" !in String(book(paperPdf(), made = made, paper = true).chapterBytes(0), Charsets.UTF_8))
+    }
+
+    // A manuscript for review numbers its lines in the margin: paper mode reads the text without them. A table's column
+    // of other numbers stays.
+    @Test fun paperModeReadsPastAMarginsLineNumbers() {
+        val s = StringBuilder()
+        for (i in 0 until 12) {
+            s.append(line(40, 700 - i * 14, "${i + 1}", 8))
+            s.append(line(72, 700 - i * 14, "The manuscript's line ${'a' + i} runs on to the edge of its column here"))
+        }
+        for (i in 0 until 9) s.append(line(300, 400 - i * 14, "${(i * 37) % 50 + 3}", 8))
+        val page = read(pdf(listOf(s.toString())))
+        val clean = PaperClean.withoutLineNumbers(page)
+        assertEquals("the twelve numbers go", page.lines.size - 12, clean.lines.size)
+        assertTrue(clean.lines.none { it.left < 60f })
+        assertEquals("numbers that count nothing stay", 9, clean.lines.count { it.left in 290f..320f })
     }
 
     @Test fun aBookOfChaptersLosesNoWordAndSaysNoneTwice() {
@@ -601,11 +686,11 @@ class ReflowTest {
 
     private fun book(bytes: ByteArray, platform: ReflowPlatform = object : ReflowPlatform {
         override fun picture(page: Int, left: Float, top: Float, right: Float, bottom: Float, width: Int): ByteArray? = null
-    }, made: MadeStore? = null, ahead: ((Runnable) -> Unit)? = null): ReflowBook {
+    }, made: MadeStore? = null, ahead: ((Runnable) -> Unit)? = null, paper: Boolean = false): ReflowBook {
         val pdf = PdfPageText(ArraySource(bytes))
         var pages = 0
         while (pdf.read(pages) != null) pages++
-        return ReflowBook(pdf, pages, platform, BookDetails("A test", emptyList(), "en", "", null), made = made, ahead = ahead)
+        return ReflowBook(pdf, pages, platform, BookDetails("A test", emptyList(), "en", "", null), made = made, ahead = ahead, paper = paper)
     }
 
     private class Kept : MadeStore {

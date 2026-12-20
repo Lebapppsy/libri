@@ -54,6 +54,11 @@ class ReflowBook(
      * nothing is read ahead, and a scanned page is recognized when the reader comes to it.
      */
     private val ahead: ((Runnable) -> Unit)? = null,
+    /**
+     * A paper read for its text ([PaperClean]): its references and the marks that point into them, its publisher's lines
+     * and a margin's line numbers are left out. Kept apart from the same PDF read whole.
+     */
+    val paper: Boolean = false,
 ) : TextBook {
     /** How many pages a chapter holds. */
     val span: Int
@@ -65,6 +70,8 @@ class ReflowBook(
 
     private val pages = ConcurrentHashMap<Int, PageText>()
     private val flows = ConcurrentHashMap<Int, List<Block>>()
+    /** Pages paper mode left nothing of (a page of references): they are passed over, not shown as pictures of themselves. */
+    private val emptied: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     private val chapters = object : LinkedHashMap<Int, ByteArray>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ByteArray>?): Boolean = size > KEPT_CHAPTERS
     }
@@ -160,7 +167,7 @@ class ReflowBook(
         synchronized(gate) {
             try {
                 synchronized(chapters) { chapters[index]?.let { return it } }
-                val name = "$key-r$VERSION-$pictureWidth-c$index"
+                val name = "$key-r$VERSION${if (paper) PAPER else ""}-$pictureWidth-c$index"
                 var bytes = made?.get(KIND, name)
                 if (bytes == null) {
                     val note = Note()
@@ -440,7 +447,10 @@ class ReflowBook(
             if (Math.abs(q - p) == 1) for (l in other.lines) PageLayout.addWords(l.text, vocabulary)
             if (read && synchronized(lock) { state.getOrElse(q) { OWN } } == DONE) alike.add(other)
         }
-        val blocks = PageLayout.analyze(got, p, if (read && got.lines.isNotEmpty()) PageLayout.stats(alike) else stats, furniture, vocabulary)
+        val measured = if (read && got.lines.isNotEmpty()) PageLayout.stats(alike) else stats
+        val whole = PageLayout.analyze(if (paper) PaperClean.withoutLineNumbers(got) else got, p, measured, furniture, vocabulary)
+        val blocks = if (paper) PaperClean.page(whole, p, got.height, measured) else whole
+        if (paper && whole.isNotEmpty() && blocks.isEmpty()) emptied.add(p)
         if (settled && pages.containsKey(p)) flows[p] = blocks else note.whole = false
         // Pages are kept only while their neighbors may ask for them.
         if (pages.size > KEPT_PAGES) for (q in pages.keys) if (Math.abs(q - p) > KEPT_PAGES / 2) drop(q)
@@ -459,8 +469,8 @@ class ReflowBook(
         var skip = if (first > 0 && span > 1) runsOn(first - 1, note) else false
         for (p in first until last) {
             val blocks = flow(p, note)
-            // A page that could not be read is shown whole, as its picture.
-            w.page(p, page(p, false, note) ?: unread(p), blocks, skip)
+            // A page that could not be read is shown whole, as its picture; one paper mode left nothing of, not at all.
+            if (p in emptied) w.passed(p) else w.page(p, page(p, false, note) ?: unread(p), blocks, skip)
             skip = false
         }
         // A paragraph left open at the last page's end is finished from the next page's start.
@@ -494,6 +504,8 @@ class ReflowBook(
          * larger than most of a book's is told from headings.)
          */
         const val VERSION = 2
+        /** In a chapter's name when it was made in paper mode; its number changes when what paper mode leaves out does. */
+        private const val PAPER = "p1"
         /** The same for a page read from its picture, the slowest thing to make again: it changes only with what is read. */
         private const val SCAN_VERSION = 1
         private const val KIND = "reflow"

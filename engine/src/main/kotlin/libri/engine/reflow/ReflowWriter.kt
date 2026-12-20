@@ -28,6 +28,23 @@ internal class ReflowWriter(private val pictureWidth: Int) {
     private val waiting = ArrayList<Block>()
     private val waitingIds = ArrayList<Int>()
 
+    /** Pages with nothing of theirs written, whose places are still to be marked: at the next thing written. */
+    private val held = ArrayList<Int>()
+
+    /**
+     * A page none of which is written (paper mode left all of it out: a page of references): only its place is marked,
+     * in the open paragraph or at the next thing written, so the page's number still finds a place.
+     */
+    fun passed(p: Int) {
+        if (para != null) paraAnchors.add(intArrayOf(paraLength, p)) else held.add(p)
+    }
+
+    /** The held pages' places, as marks inside what is being written. */
+    private fun heldMarks() {
+        for (h in held) out.append("<a id=\"").append(ReflowBook.anchor(h)).append("\"/>")
+        held.clear()
+    }
+
     /** One page's blocks. `skipFirst`: its first paragraph was finished by the chapter before this one. */
     fun page(p: Int, text: PageText, blocks: List<Block>, skipFirst: Boolean) {
         var anchor = p
@@ -68,6 +85,8 @@ internal class ReflowWriter(private val pictureWidth: Int) {
                         paraLength = 0
                         paraText.setLength(0)
                         paraAnchors.clear()
+                        for (h in held) paraAnchors.add(intArrayOf(0, h))
+                        held.clear()
                         paraId = anchor
                         anchor = -1
                         paraPage = blocks
@@ -82,6 +101,7 @@ internal class ReflowWriter(private val pictureWidth: Int) {
                     out.append("<h").append(b.level.coerceIn(1, 3))
                     if (anchor >= 0) { out.append(" id=\"").append(ReflowBook.anchor(anchor)).append('"'); anchor = -1 }
                     out.append('>')
+                    heldMarks()
                     styled(b, TextLine.BOLD)
                     out.append("</h").append(b.level.coerceIn(1, 3)).append(">\n")
                 }
@@ -116,6 +136,8 @@ internal class ReflowWriter(private val pictureWidth: Int) {
 
     fun bytes(title: String): ByteArray {
         end()
+        // Places still held at the chapter's end (it ends in pages left out): marked in a block of nothing.
+        if (held.isNotEmpty()) { out.append("<div class=\"z\">"); heldMarks(); out.append("</div>\n") }
         val head = StringBuilder()
         head.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>")
         escape(title, head)
@@ -187,7 +209,9 @@ internal class ReflowWriter(private val pictureWidth: Int) {
         val width = Math.round(minOf(pictureWidth.toFloat(), b.ems * PX_PER_EM)).coerceAtLeast(48)
         out.append("<div class=\"x\"")
         if (anchor >= 0) out.append(" id=\"").append(ReflowBook.anchor(anchor)).append('"')
-        out.append("><img src=\"").append(ReflowBook.Crop.path(b.page, b.left, b.top, b.right, b.bottom, width)).append("\" alt=\"")
+        out.append('>')
+        heldMarks()
+        out.append("<img src=\"").append(ReflowBook.Crop.path(b.page, b.left, b.top, b.right, b.bottom, width)).append("\" alt=\"")
         out.append(when (b.cropKind) { Block.FIGURE -> "Figure"; Block.TABLE -> "Table"; Block.FORMULA -> "Formula"; else -> "Picture" }).append(", page ").append(b.page + 1)
         // Its width in ems: with the reader's type it grows and shrinks, and the layout keeps it within the page.
         out.append("\" style=\"width:").append(Math.round(b.ems * 100) / 100f).append("em\"/></div>\n")
@@ -199,6 +223,7 @@ internal class ReflowWriter(private val pictureWidth: Int) {
         out.append("<div class=\"").append(if (b.kind == Block.CAPTION) "cap" else "fn").append('"')
         if (anchor >= 0) out.append(" id=\"").append(ReflowBook.anchor(anchor)).append('"')
         out.append('>')
+        heldMarks()
         styled(b, 0)
         out.append("</div>\n")
     }
@@ -366,6 +391,7 @@ internal class ReflowWriter(private val pictureWidth: Int) {
             ".fn{font-size:.86em;margin-top:.5em;margin-bottom:.5em;line-height:1.35}" +
             ".sm{font-size:.88em}" +
             ".c{text-align:center;margin-top:.3em;margin-bottom:.3em}" +
+            ".z{margin:0;font-size:0;line-height:0}" +
             // A formula's number, under it at the right.
             ".n{text-align:right;font-size:.88em;margin-top:-.8em;margin-bottom:.8em}" +
             // Glyphs kept as a picture: the box round them is 1.16 em tall, 0.3 em of it under the baseline.

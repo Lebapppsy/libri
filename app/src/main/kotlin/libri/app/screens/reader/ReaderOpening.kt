@@ -162,6 +162,7 @@ private fun ReaderScreen.openPdf() {
         val folderFont = customFamily(app.settings.font)
         // Its language told from its words at its first opening only: then the record keeps it.
         val known = knownLanguage()
+        val paper = PdfMode.paper(context, book.id)
         app.threads.reading {
             if (folderFont != null) runCatching { app.fonts.declare(folderFont) }
             val parsed = runCatching {
@@ -180,7 +181,7 @@ private fun ReaderScreen.openPdf() {
                     val platform = PdfReflow(d)
                     val outline = runCatching { PdfOutline.read(s) }.getOrDefault(emptyList())
                     // Scanned pages are recognized ahead of the reader on the app's quietest thread, a few at a time ([ReflowBook.near]).
-                    val b = ReflowBook(PdfPageText(s), n, platform, BookDetails(book.title, listOf(book.author), book.language, "", null), outline, app.made, book.fileKey, pictureWidth) { task -> app.threads.scans(task) }
+                    val b = ReflowBook(PdfPageText(s), n, platform, BookDetails(book.title, listOf(book.author), book.language, "", null), outline, app.made, book.fileKey, pictureWidth, ahead = { task -> app.threads.scans(task) }, paper = paper)
                     // Its language, when the record does not know it yet, from its first pages' words (kept by `ready`).
                     val language = known ?: if (book.language.isNotEmpty()) book.language else runCatching { TextLanguage.checked("", plainText(b.chapterBytes(0))) }.getOrDefault("")
                     OpenedReflow(s, b, b.contents(), language, d, platform)
@@ -337,6 +338,25 @@ internal fun ReaderScreen.errorWords(e: Throwable): String = when ((e as? BookEr
 
 /** The books of text the engine opens here (MOBI stands for AZW too). */
 private val TEXT_FORMATS = setOf("epub", "fb2", "fbz", "mobi")
+
+/**
+ * Paper mode turned on or off for a reflowed PDF: the book is opened again the other way, at the page the words shown
+ * were read from; the choice is kept for this book.
+ */
+internal fun ReaderScreen.togglePaper() {
+    val b = text as? ReflowBook ?: return
+    val r = reader ?: return
+    val shown = shownPage ?: return
+    val on = !b.paper
+    app.threads.reading {
+        val page = runCatching { b.pageAt(shown.chapter, r.session.tree(shown.chapter), shown.place.node) }.getOrDefault(b.firstPage(shown.chapter))
+        app.threads.main {
+            if (closed || host.screens.top !== this) return@main
+            PdfMode.setPaper(host, book.id, on)
+            host.screens.replace(ReaderScreen(book, visiting, startPage = page))
+        }
+    }
+}
 
 /**
  * From a reflowed PDF to its own pages, at the page the words shown were read from; the choice is kept for this book.

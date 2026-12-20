@@ -142,7 +142,7 @@ object PdfDesk {
         val pdf = PdfPageText(source)
         val count = pageCount(file)
         val outline = try { PdfOutline.read(source) } catch (e: Exception) { emptyList() }
-        return ReflowBook(pdf, count, DeskPlatform(file), BookDetails(file.nameWithoutExtension, emptyList(), "en", "", null), outline, pictureWidth = (System.getenv("LIBRI_CROP") ?: "1200").toInt())
+        return ReflowBook(pdf, count, DeskPlatform(file), BookDetails(file.nameWithoutExtension, emptyList(), "en", "", null), outline, pictureWidth = (System.getenv("LIBRI_CROP") ?: "1200").toInt(), paper = System.getenv("LIBRI_PAPER") != null)
     }
 
     private fun pageCount(file: File): Int {

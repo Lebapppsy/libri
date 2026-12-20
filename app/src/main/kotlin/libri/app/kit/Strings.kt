@@ -220,6 +220,9 @@ object Strings {
         /** A PDF's two views, in each one's menu: its text flowing to the screen, or its own pages. */
         const val PDF_REFLOW = "Reflow the text"
         const val PDF_PAGES = "Show the PDF's pages"
+        /** A reflowed PDF read as a paper's text: no references, no citation marks, no publisher's lines. */
+        const val PAPER_ON = "Turn on paper mode"
+        const val PAPER_OFF = "Turn off paper mode"
         const val GO = "Go"
         const val DELETE = "Delete"
         const val FONT = "Font"
@@ -1004,6 +1007,7 @@ object Strings {
                 "Scanned PDFs are read on the phone, only the pages near yours.",
                 "A zip of pictures opens as a comic, with three pages ready each way.",
                 "Libri is in the share list for books.",
+                "Paper mode for a reflowed PDF (its menu): an article without its references, citation marks and publisher's lines.",
                 "For reading only: audiobooks were taken out.",
             ),
             "First public release" to listOf(

@@ -57,12 +57,38 @@ typesetter keeps a heading with what follows it, so a heading as long as a chapt
   the size of a book's text, so a scan saved large was all headings. Now a recognized page is measured against its own
   lines and its neighbors'.
 
-And whatever a book says, the page cutter no longer takes more than six rows over the page to stay with what follows
-(`Pager`): a run of headings longer than that, or filling the page, is cut where the page ends.
+And whatever a book says, the page cutter (`Pager`, Libri's own since 101) does not take a run kept with what follows
+over the page when it is longer than half a page or fills the page: it is cut where the page ends.
 
 With that: lines that hang (a speaker's turn starting at the edge and going on set in, an index's entry) are told from
 where their lines were broken; a line ended with room to spare is a line of its own (a table of contents, an address);
 a paragraph's last line of figures alone ("2007).") is text and no picture.
+
+## Paper mode
+
+A scientific paper read for what it says. A reflowed PDF's menu has "Turn on paper mode"; the choice is kept for that
+PDF, and the book opens again at the page it was on. In paper mode (`reflow/PaperClean`) these are left out:
+
+- **The list of references**, from its heading on, over as many pages as it takes, until something to read starts
+  again (an appendix, the acknowledgments, a paragraph of prose).
+- **The marks that point into it**: "[12]", "[3, 5-7]", "(Smith et al., 2020; Lee 2019)". A bracket its sentence needs
+  stays ("as shown in [12]", "[12] proposes"), and so does a year alone ("Smith (2020) found").
+- **The publisher's lines on the first two pages**: permission and copyright notices, DOI and ISBN lines, dates received
+  and accepted, addresses for correspondence and e-mail, the meeting's name and place, "Preprint. Under review."
+- **A running line at a page's head or foot** that its neighbors did not give away (page numbers and running heads that
+  repeat are left out of every reflowed PDF, paper mode or not).
+- **A margin's line numbers**, as a manuscript for review has them.
+
+Columns become one in every reflowed PDF; headings, the abstract, figures, tables, formulas and captions stay.
+
+Each page is cleaned by itself, from what is on it: a page that starts with entries of a list of references is inside
+one. So nothing before a page is read to clean it, a jump into a paper costs what a page costs, and a scanned paper is
+cleaned as its pages are recognized. A chapter made in paper mode is kept under its own name, beside the same chapter
+read whole.
+
+What it does not do: a raised number as a citation mark (as Nature prints them) stays, since an exponent looks the
+same; a highlight or a bookmark made in one mode is not carried to the other (its place is in that mode's text); and
+nothing is written out as a file.
 
 ## Scans are read near the reader, never whole
 
