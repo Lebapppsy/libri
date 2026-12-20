@@ -13,7 +13,6 @@ import kotlin.math.max
 import libri.app.kit.BookRow
 import libri.app.kit.CoverDim
 import libri.app.kit.libri
-import libri.app.kit.pressFill
 import libri.app.shared.CoverCache
 import libri.core.library.ShelfSort
 import libri.core.library.doneProgress
@@ -24,12 +23,13 @@ import libri.core.library.sortable
 import libri.core.model.BookRecord
 
 /**
- * One book on the shelf, drawn by hand in one view so a shelf of thousands scrolls at the screen's rate (docs/LOOK.md,
- * "Cover"): in the grid the framed cover with no title (TalkBack says it), in the list a small cover beside its words.
+ * One book on the shelf, drawn by hand in one view so a shelf of thousands scrolls at the screen's rate: in the grid
+ * the framed cover with no title (TalkBack says it), in the list a small cover beside its words.
  */
 class BookCell(context: Context, private val covers: CoverCache, private val made: MadeCoverPainter) : View(context) {
     /** One listener for the cell, so asking again while a cover comes adds nothing. */
-    private val coverCame: (String) -> Unit = { id -> if (book?.id == id) invalidate() }
+    // With E-ink on, a cover that comes just after its page shows is painted with the page's others (ShelfGrid).
+    private val coverCame: (String) -> Unit = { id -> if (book?.id == id && (parent as? ShelfGrid)?.coverCame() != true) invalidate() }
     var list = false
 
     /** The shelf is selecting: every cover shows its tick box, the ones not picked faded. */
@@ -123,10 +123,6 @@ class BookCell(context: Context, private val covers: CoverCache, private val mad
         if (marks && b.missing) {
             fill.color = (p.surface and 0x00FFFFFF) or (0xA0 shl 24)
             canvas.drawRect(x, y, x + w, y + h, fill)
-        }
-        if (isPressed) {
-            fill.color = pressFill(p)
-            canvas.drawRect(box, fill)
         }
         canvas.restore()
     }

@@ -141,6 +141,9 @@ class ReflowBook(
     fun lastPage(chapter: Int): Int = minOf(pageCount, (chapter + 1) * span)
     fun chapterOfPage(page: Int): Int = (page.coerceIn(0, maxOf(0, pageCount - 1)) / span).coerceIn(0, chapterCount - 1)
 
+    /** No place of its contents is a chapter's opening to dress (a drop cap): they are a PDF's outline, by page. */
+    override val contentsOwn: Boolean get() = false
+
     override fun contents(): List<ContentsEntry> {
         val own = outline.filter { it.chapter in 0 until pageCount }.map { ContentsEntry(it.title, chapterOfPage(it.chapter), anchor(it.chapter), it.depth) }
         if (own.isNotEmpty()) return own

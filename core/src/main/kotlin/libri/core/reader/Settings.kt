@@ -14,13 +14,12 @@ import java.math.RoundingMode
 
 /* The reader's and the app's settings, saved as one record. Stored keys never change: old settings must still load. */
 
-/** The bundled fonts. A stored one that is not among them reads as the default, Literata. */
+/** The bundled fonts. A stored one that is not among them ("libron", say) reads as the default, Literata. */
 object BuiltInFont {
     const val LITERATA = "literata"
     const val SANS = "sans"
     const val BASKERVILLE = "baskerville"
     const val MERRIWEATHER = "merriweather"
-    const val LIBRON = "libron"
     /** Latin letters only. */
     const val READERLY = "readerly"
     /** Latin letters only. */
@@ -107,6 +106,8 @@ data class AppSettings(
     val keepScreenOn: Boolean,
     /** The E-ink switch: nothing animates and a page is shown once, complete. Turned on with withStillScreen. */
     val stillScreen: Boolean = false,
+    /** E-ink was offered on the first shelf (a maker of e-ink readers, EinkMakers): it is not offered again. */
+    val stillScreenAsked: Boolean = false,
     /** The phone's bar stays while an ebook is read; off, it shows only with the reader's bar. */
     val statusBarWhileReading: Boolean,
     /** An Orientation, for the whole app. */
@@ -117,9 +118,10 @@ data class AppSettings(
     val statusLeft: String,
     val statusMiddle: String,
     val statusRight: String,
-    /** The status bar's font (a StatusFont, a BuiltInFont or a fonts-folder family) and size in px. */
+    /** The status bar's font (a StatusFont, a BuiltInFont or a fonts-folder family), size in px (whole) and weight. */
     val statusFont: String,
     val statusSize: Double,
+    val statusWeight: Double = 400.0,
     val progressBar: Boolean = false,
     /** A second status line, over the text (StatusItem); none at first. */
     val statusTopLeft: String = StatusItem.NONE,
@@ -193,6 +195,7 @@ data class AppSettings(
         "pageDirection" to pageDirection,
         "keepScreenOn" to keepScreenOn,
         "stillScreen" to stillScreen,
+        "stillScreenAsked" to stillScreenAsked,
         "statusBarWhileReading" to statusBarWhileReading,
         "orientation" to orientation,
         "nightLights" to nightLights.toJson(),
@@ -202,6 +205,7 @@ data class AppSettings(
         "statusRight" to statusRight,
         "statusFont" to statusFont,
         "statusSize" to statusSize,
+        "statusWeight" to statusWeight,
         "progressBar" to progressBar,
         "statusTopLeft" to statusTopLeft,
         "statusTopMiddle" to statusTopMiddle,
@@ -249,9 +253,8 @@ object RangeKey {
     const val PAPER_SCALE = "paperScale"
     const val VIGNETTE = "vignette"
     const val INK_STRENGTH = "inkStrength"
-    const val TEXT_OPACITY = "textOpacity"
-    const val BLUE_LIGHT = "blueLight"
     const val STATUS_SIZE = "statusSize"
+    const val STATUS_WEIGHT = "statusWeight"
 }
 
 val RANGES: Map<String, SliderRange> = linkedMapOf(
@@ -270,9 +273,9 @@ val RANGES: Map<String, SliderRange> = linkedMapOf(
     RangeKey.PAPER_SCALE to SliderRange(50.0, 200.0, 15.0),
     RangeKey.VIGNETTE to SliderRange(0.0, 100.0, 5.0),
     RangeKey.INK_STRENGTH to SliderRange(0.0, 100.0, 5.0),
-    RangeKey.TEXT_OPACITY to SliderRange(40.0, 100.0, 5.0),
-    RangeKey.BLUE_LIGHT to SliderRange(0.0, 100.0, 1.0),
-    RangeKey.STATUS_SIZE to SliderRange(9.0, 16.0, 0.1),
+    // Whole sizes only: a stored 10.5 reads as 11.
+    RangeKey.STATUS_SIZE to SliderRange(9.0, 16.0, 1.0),
+    RangeKey.STATUS_WEIGHT to SliderRange(300.0, 800.0, 10.0),
 )
 
 /** The status bar's font: these, a reading font, or a fonts-folder one ("custom:Name"). */
@@ -286,7 +289,6 @@ private val STATUS_FONTS = listOf(StatusFont.SYSTEM, StatusFont.UI, StatusFont.L
 
 val FONT_LABELS: Map<String, String> = linkedMapOf(
     BuiltInFont.LITERATA to "Literata",
-    BuiltInFont.LIBRON to "Libron",
     BuiltInFont.READERLY to "Readerly",
     BuiltInFont.BASKERVILLE to "Libre Baskerville",
     BuiltInFont.MERRIWEATHER to "Merriweather",
@@ -304,7 +306,8 @@ val FONT_WHEEL_LABELS: Map<String, String> = LinkedHashMap(FONT_LABELS).apply {
 private val BUILT_IN_FONTS: List<String> = FONT_LABELS.keys.toList()
 
 val DEFAULT_SETTINGS = AppSettings(
-    theme = "dark",
+    // Night first, on true Black: the page off on an OLED screen, gray text, no ink, no paper.
+    theme = "black",
     themes = BUILT_IN_THEMES,
     font = BuiltInFont.LITERATA,
     fontSize = 18.0,
@@ -322,7 +325,7 @@ val DEFAULT_SETTINGS = AppSettings(
     hyphenate = true,
     volumeKeys = true,
     dayTheme = "cream",
-    nightTheme = "dark",
+    nightTheme = "black",
     brightness = null,
     brightnessHand = 0.5,
     tapToTurn = true,
@@ -350,13 +353,13 @@ val DEFAULT_SETTINGS = AppSettings(
     shelfView = ShelfView.GRID,
     shelfHiddenTypes = emptyList(),
     finishedView = ShelfView.GRID,
-    finishedSort = FinishedSort.DATE,
+    finishedSort = FinishedSort.STARS,
     finishedSortReverse = false,
     shareBoard = ShareBoard.WALL,
     books = true,
     // This build has no audiobooks: the Listen shelf, the player and pairing were taken out.
     audiobooks = false,
-    wheelFonts = listOf(BuiltInFont.LITERATA, BuiltInFont.LIBRON, BuiltInFont.BASKERVILLE, BuiltInFont.MERRIWEATHER, BuiltInFont.SANS),
+    wheelFonts = listOf(BuiltInFont.LITERATA, BuiltInFont.READERLY, BuiltInFont.BASKERVILLE, BuiltInFont.MERRIWEATHER, BuiltInFont.SANS),
     dictLanguage = "auto",
     lookUpWords = true,
     translateTo = "",
@@ -395,8 +398,8 @@ fun scriptOf(language: String): String? {
     return null
 }
 
-/** Whether a font has the letters of `script`: Literata and the phone's do, a folder one is taken to. */
-fun fontHas(font: String, script: String): Boolean =
+/** Whether a font has Cyrillic and Greek letters ([scriptOf]): Literata and the phone's do, a folder one is taken to. */
+fun fontHas(font: String): Boolean =
     font == BuiltInFont.LITERATA || font == BuiltInFont.PHONE || customFamily(font) != null
 
 /** The bundled font chosen, or null for a fonts-folder one. */
@@ -562,6 +565,7 @@ fun parseSettings(value: Any?): AppSettings {
         pageDirection = if (v["pageDirection"] == PageDirection.RTL) PageDirection.RTL else PageDirection.LTR,
         keepScreenOn = bool("keepScreenOn", d.keepScreenOn),
         stillScreen = bool("stillScreen", d.stillScreen),
+        stillScreenAsked = bool("stillScreenAsked", d.stillScreenAsked),
         statusBarWhileReading = bool("statusBarWhileReading", d.statusBarWhileReading),
         orientation = oneOf(Orientation.VALUES, v["orientation"], d.orientation),
         nightLights = parseNightLights(v),
@@ -571,6 +575,7 @@ fun parseSettings(value: Any?): AppSettings {
         statusRight = if (movedUp) StatusItem.NONE else bottomRight,
         statusFont = if (formerStatusSans) d.statusFont else parseStatusFont(v["statusFont"], d.statusFont),
         statusSize = if (formerStatusSans && (v["statusSize"] as? Number)?.toDouble() == 13.0) d.statusSize else range(RangeKey.STATUS_SIZE, d.statusSize),
+        statusWeight = range(RangeKey.STATUS_WEIGHT, d.statusWeight),
         pageFit = parsePageFit(v["pageFit"], v["pageMove"], v["pageScroll"]),
         pageSpread = oneOf(PageSpread.VALUES, v["pageSpread"], d.pageSpread),
         pageMove = parsePageMove(v["pageMove"], v["pageScroll"], d.pageMove),
@@ -619,7 +624,7 @@ fun formatSetting(key: String, value: Double): String = when (key) {
         val r = RANGES.getValue(RangeKey.PAPER_SCALE)
         "${Math.round((value - r.min) / (r.max - r.min) * 100)}%"
     }
-    RangeKey.INK_STRENGTH, RangeKey.TEXT_OPACITY, RangeKey.BLUE_LIGHT -> "${jsNumber(value)}%"
+    RangeKey.INK_STRENGTH -> "${jsNumber(value)}%"
     RangeKey.LINE_HEIGHT -> jsFixed(value, 2).removeSuffix("0")
     RangeKey.PARAGRAPH_INDENT -> jsFixed(value, 1)
     RangeKey.VIGNETTE -> if (value == 0.0) "Off" else "${jsNumber(value)}%"

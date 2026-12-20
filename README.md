@@ -1,9 +1,10 @@
 <div align="center">
 
-  <a href="https://github.com/Sadsnake1/libri/releases/latest"><img src="https://img.shields.io/github/v/release/Sadsnake1/libri?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a&color=8B5CF6" alt="Version"></a>
+  <a href="https://github.com/Sadsnake1/libri/releases/latest"><img src="https://img.shields.io/github/v/release/Sadsnake1/libri?style=flat-square&labelColor=1a1a1a&color=8B5CF6" alt="Version"></a>
   <a href="https://github.com/Sadsnake1/libri/releases"><img src="https://img.shields.io/github/downloads/Sadsnake1/libri/total?style=flat-square&logo=github&logoColor=white&labelColor=1a1a1a&color=F59E0B" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Android-15%2B-10B981?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a" alt="Android 15+">
+  <img src="https://img.shields.io/badge/Android-13%2B-10B981?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a" alt="Android 13+">
   <a href="https://github.com/Sadsnake1/libri/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a1a" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/made%20with-%E2%99%A5-EC4899?style=flat-square&labelColor=1a1a1a" alt="Made with love">
 
   <h1>Libri</h1>
 
@@ -17,7 +18,7 @@ Most reading apps are a web page in a box. Libri is not that!
 No web view, no account, no ads, no dependecies. Yada-yada-yada...
 
 Libri packs an all-new Book engine, an Ink & Paper engine and a fast Audiobook pairing algo! New stuff here...really new stuff!
-Most of all, Libri is simple & easy to use and it thinks fast and it works fast.
+Most of all, Libri is simple & easy to use.
 
 ## The Libri engine
 
@@ -27,7 +28,7 @@ Has its own typesetter, written from scratch. EPUB, FB2, MOBI, PDF, Comics. It b
 
 ## This fork
 
-A personal build of Libri for reading only. It adds PDF reflow (below), opens a plain zip of pictures as a comic, keeps
+A personal build of Libri (now on Libri 101) for reading only. It adds PDF reflow (below), opens a plain zip of pictures as a comic, keeps
 three comic pages made each side of the one shown, and is in Android's share list for books. It has no audiobooks: the
 Listen shelf, the player, pairing and Media3 were taken out, and with them every permission but the network's.
 
@@ -51,7 +52,7 @@ It's not just some filters and a background picture. It's the real deal!
 
 Do you listen to an audiobook in your car or doing the dishes and then you want to read? Done!
 
-Pair any audiobook with any book you have and jump to your last position. It goes both ways!
+Pair any audiobook with any book you have and jump to your last position easily. It goes both ways!
 
 <div align="center">
   <img src="readme/pairing.png" alt="The Moby Dick audiobook in the player beside the book, the sentence heard outlined on the page" width="100%">
@@ -80,7 +81,11 @@ The app itself uses just one: ML Kit, to translate and to read scanned pages rig
 
 ## Install
 
-Grab the APK from [Releases](../../releases) and open it on your phone. Android 15 or newer.
+Grab the APK from [Releases](../../releases) and open it on your phone. Android 13 or newer.
+
+## Special thanks
+
+- **[s-ishrak](https://github.com/s-ishrak)**, for bringing Libri to Android 13 and up ([#1](https://github.com/Sadsnake1/libri/pull/1)).
 
 ## Bugs
 

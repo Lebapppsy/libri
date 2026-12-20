@@ -7,12 +7,26 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 /*
- * The smallest reader of a PDF's objects that PdfScans, PdfOutline and PdfLinks need: the cross-reference (table,
- * streams and the two mixed), object streams, the object syntax, streams with Flate and the PNG predictors, and the page
- * tree with what pages inherit. Written from ISO 32000-1, 7.3 to 7.8. Anything it cannot follow throws PdfBroken.
+ * The smallest reader of a PDF's objects that PdfScans, PdfOutline, PdfLinks and PdfText need: the cross-reference
+ * (table, streams and the two mixed), object streams, the object syntax, streams with ASCIIHex, ASCII85, Flate and the PNG
+ * predictors, and the page tree with what pages inherit. Written from ISO 32000-1, 7.3 to 7.8. Anything it cannot follow
+ * throws PdfBroken.
  */
 
 internal class PdfBroken(why: String) : Exception(why, null, false, false)
+
+/** Two transforms (a b c d e f) one after the other: `m`, then `n` (the specification's order, row vectors). */
+internal fun multiply(m: DoubleArray, n: DoubleArray): DoubleArray = DoubleArray(6).also { multiplyInto(m, n, it) }
+
+/** [multiply] into `into`, which is neither `m` nor `n`. */
+internal fun multiplyInto(m: DoubleArray, n: DoubleArray, into: DoubleArray) {
+    into[0] = m[0] * n[0] + m[1] * n[2]
+    into[1] = m[0] * n[1] + m[1] * n[3]
+    into[2] = m[2] * n[0] + m[3] * n[2]
+    into[3] = m[2] * n[1] + m[3] * n[3]
+    into[4] = m[4] * n[0] + m[5] * n[2] + n[4]
+    into[5] = m[4] * n[1] + m[5] * n[3] + n[5]
+}
 
 internal class PdfName(@JvmField val name: String) {
     override fun equals(other: Any?): Boolean = other is PdfName && other.name == name
@@ -386,8 +400,8 @@ internal class PdfFile(source: ByteSource) {
             data = when (filter) {
                 "FlateDecode", "Fl" -> predicted(inflate(data, most, loose), parms)
                 "LZWDecode", "LZW" -> predicted(lzw(data, most, (number(parms?.get("EarlyChange"))?.toInt() ?: 1) != 0), parms)
-                "ASCII85Decode", "A85" -> ascii85(data)
-                "ASCIIHexDecode", "AHx" -> asciiHex(data)
+                "ASCII85Decode", "A85" -> ascii85(data, most)
+                "ASCIIHexDecode", "AHx" -> asciiHex(data, most)
                 "RunLengthDecode", "RL" -> runLength(data, most)
                 "Crypt" -> data
                 else -> throw PdfBroken("a filter not followed: $filter")
@@ -431,7 +445,25 @@ internal class PdfFile(source: ByteSource) {
     // ---- the page tree ----
 
     /** Page `index` (from 0) and what it inherits: its own dictionary and the inherited Resources, MediaBox, CropBox, Rotate. */
-    class Page(val dict: PdfDict, val resources: PdfDict?, val mediaBox: List<Any?>?, val cropBox: List<Any?>?, val rotate: Int)
+    class Page(val dict: PdfDict, val resources: PdfDict?, val mediaBox: List<Any?>?, val cropBox: List<Any?>?, val rotate: Int) {
+        /** How far the page is shown turned clockwise: 0, 90, 180 or 270 degrees (a turn between them taken down). */
+        val turn: Int get() = ((rotate % 360) + 360) % 360 / 90 * 90
+    }
+
+    /** The page's box as the PDF code shows it: the crop box within the media box (left, bottom, right, top). */
+    fun shownBox(page: Page): DoubleArray? {
+        val media = rect(page.mediaBox) ?: return null
+        val crop = rect(page.cropBox) ?: return media
+        val out = doubleArrayOf(maxOf(media[0], crop[0]), maxOf(media[1], crop[1]), minOf(media[2], crop[2]), minOf(media[3], crop[3]))
+        return if (out[2] > out[0] && out[3] > out[1]) out else null
+    }
+
+    /** A rectangle's four numbers in order (left, bottom, right, top); null unless there are four. */
+    private fun rect(a: List<Any?>?): DoubleArray? {
+        if (a == null || a.size != 4) return null
+        val v = DoubleArray(4) { number(a[it]) ?: return null }
+        return doubleArrayOf(minOf(v[0], v[2]), minOf(v[1], v[3]), maxOf(v[0], v[2]), maxOf(v[1], v[3]))
+    }
 
     fun page(index: Int): Page {
         val root = dict(trailer["Root"]) ?: throw PdfBroken("no catalog")
@@ -731,50 +763,6 @@ internal class PdfFile(source: ByteSource) {
             return out.toByteArray()
         }
 
-        fun ascii85(data: ByteArray): ByteArray {
-            val out = java.io.ByteArrayOutputStream(data.size)
-            val group = IntArray(5)
-            var n = 0
-            var i = 0
-            // A leading "<~" is allowed, "~>" ends the data.
-            if (data.size >= 2 && data[0] == '<'.code.toByte() && data[1] == '~'.code.toByte()) i = 2
-            while (i < data.size) {
-                val c = data[i++].toInt() and 0xFF
-                if (c == '~'.code) break
-                if (PdfLexer.isSpace(c)) continue
-                if (c == 'z'.code && n == 0) { out.write(0); out.write(0); out.write(0); out.write(0); continue }
-                if (c < '!'.code || c > 'u'.code) throw PdfBroken("damaged ASCII85 data")
-                group[n++] = c - '!'.code
-                if (n == 5) {
-                    var v = 0L
-                    for (k in 0 until 5) v = v * 85 + group[k]
-                    out.write((v ushr 24).toInt()); out.write((v ushr 16).toInt()); out.write((v ushr 8).toInt()); out.write(v.toInt())
-                    n = 0
-                }
-            }
-            if (n > 1) {
-                for (k in n until 5) group[k] = 84
-                var v = 0L
-                for (k in 0 until 5) v = v * 85 + group[k]
-                for (k in 0 until n - 1) out.write((v ushr (24 - 8 * k)).toInt())
-            }
-            return out.toByteArray()
-        }
-
-        fun asciiHex(data: ByteArray): ByteArray {
-            val out = java.io.ByteArrayOutputStream(data.size / 2)
-            var high = -1
-            for (b in data) {
-                val c = b.toInt() and 0xFF
-                if (c == '>'.code) break
-                val v = PdfLexer.hexValue(c)
-                if (v < 0) continue
-                if (high < 0) high = v else { out.write((high shl 4) or v); high = -1 }
-            }
-            if (high >= 0) out.write(high shl 4)
-            return out.toByteArray()
-        }
-
         fun runLength(data: ByteArray, most: Int): ByteArray {
             val out = java.io.ByteArrayOutputStream(data.size * 2)
             var i = 0
@@ -808,7 +796,7 @@ internal class PdfFile(source: ByteSource) {
         }
 
         /** The PNG predictors (10 to 15): each row starts with its own filter byte. */
-        fun unpredict(data: ByteArray, colors: Int, bits: Int, columns: Int): ByteArray {
+        private fun unpredict(data: ByteArray, colors: Int, bits: Int, columns: Int): ByteArray {
             val bpp = maxOf(1, (colors * bits + 7) / 8)
             // A row is no wider than the data it comes in; counted in Long, so a huge product cannot wrap round.
             val wide = (colors.toLong() * bits * columns + 7) / 8
@@ -846,6 +834,67 @@ internal class PdfFile(source: ByteSource) {
                 prior = row
             }
             return out
+        }
+
+        /** ASCIIHexDecode: two hex digits a byte, anything else passed over, to '>' or the end; a last digit alone gets a 0. */
+        private fun asciiHex(data: ByteArray, most: Int): ByteArray {
+            val out = ByteArrayOutputStream(minOf(most, data.size / 2 + 1))
+            var high = -1
+            for (b in data) {
+                val c = b.toInt() and 0xFF
+                if (c == '>'.code) break
+                val v = PdfLexer.hexValue(c)
+                if (v < 0) continue
+                if (high < 0) high = v else {
+                    if (out.size() >= most) throw PdfBroken("a stream decodes past the limit")
+                    out.write((high shl 4) or v)
+                    high = -1
+                }
+            }
+            if (high >= 0) {
+                if (out.size() >= most) throw PdfBroken("a stream decodes past the limit")
+                out.write(high shl 4)
+            }
+            return out.toByteArray()
+        }
+
+        /** ASCII85Decode: five chars from '!' to 'u' for four bytes, 'z' for four zeros, to '~' or the end; spaces passed over. */
+        private fun ascii85(data: ByteArray, most: Int): ByteArray {
+            val out = ByteArrayOutputStream(minOf(most, data.size))
+            val tuple = IntArray(5)
+            var count = 0
+            var i = 0
+            while (i < data.size) {
+                val c = data[i++].toInt() and 0xFF
+                if (PdfLexer.isSpace(c)) continue
+                if (c == '~'.code) break
+                if (c == 'z'.code && count == 0) {
+                    if (out.size() + 4 > most) throw PdfBroken("a stream decodes past the limit")
+                    repeat(4) { out.write(0) }
+                    continue
+                }
+                if (c !in 33..117) throw PdfBroken("bad ASCII85 byte")
+                tuple[count++] = c - 33
+                if (count == 5) {
+                    if (out.size() + 4 > most) throw PdfBroken("a stream decodes past the limit")
+                    var v = 0L
+                    for (k in 0..4) v = v * 85L + tuple[k]
+                    out.write(((v ushr 24) and 0xFF).toInt())
+                    out.write(((v ushr 16) and 0xFF).toInt())
+                    out.write(((v ushr 8) and 0xFF).toInt())
+                    out.write((v and 0xFF).toInt())
+                    count = 0
+                }
+            }
+            if (count >= 2) {
+                for (k in count..4) tuple[k] = 84
+                var v = 0L
+                for (k in 0..4) v = v * 85L + tuple[k]
+                val emit = count - 1
+                if (out.size() + emit > most) throw PdfBroken("a stream decodes past the limit")
+                for (k in 0 until emit) out.write(((v ushr (24 - k * 8)) and 0xFF).toInt())
+            }
+            return out.toByteArray()
         }
     }
 }

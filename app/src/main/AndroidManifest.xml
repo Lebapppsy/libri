@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INTERNET is for two things the reader asks for: a word looked up in Dexonline or Wiktionary, and
-     translation, whose languages ML Kit fetches from Google (ML Kit also reaches Google on its own while it is
-     used: see below). Nothing else of Libri's uses the network.
+<!-- INTERNET is for three things the reader asks for: a word looked up in Dexonline or Wiktionary, translation,
+     whose languages ML Kit fetches from Google (ML Kit also reaches Google on its own while it is used: see below),
+     and Check for updates, which asks GitHub for Libri's newest release. Nothing else of Libri's uses the network.
      This build has no audiobook player: no service, and no permission but the network's. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- The phone's translator app, for "Open in translator" (NB6): from Android 11 an app sees only what it names here. -->
+    <!-- The phone's translator app, for "Open in translator": from Android 11 an app sees only what it names here. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TRANSLATE" />
@@ -28,7 +28,7 @@
         <!-- The large heap was asked for the audiobook player, which this build does not have; kept, as a large PDF's
              objects and a comic's pictures being decoded were only ever run with it. -->
         <!-- Not mirrored for right-to-left phones until the kit mirrors itself: claimed, it put the selection keys and the
-             footnote card far from their words and the drawer on the wrong side (B35). Books in right-to-left scripts are
+             footnote card far from their words and the drawer on the wrong side. Books in right-to-left scripts are
              set by the engine as they are. -->
 
         <!-- The system WebView sends its own reports unless told not to: told not to, should anything ever make one (the
@@ -70,7 +70,7 @@
                 <data android:mimeType="application/vnd.amazon.ebook" />
                 <data android:mimeType="application/x-cbz" />
             </intent-filter>
-            <!-- "Open with Libri" for a book the sending app names only as a file or a zip (EI8: many file managers on
+            <!-- "Open with Libri" for a book the sending app names only as a file or a zip (many file managers on
                  e-readers do), told by its name's ending; any other such file is not claimed. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -111,7 +111,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Hands a share picture or a backup to another app. Our own; replaces AndroidX FileProvider. -->
+        <!-- Hands a share picture or a backup to another app: Libri's own, in place of AndroidX's FileProvider. -->
         <provider
             android:name="libri.app.platform.ShareProvider"
             android:authorities="${applicationId}.share"

@@ -1,6 +1,9 @@
 package libri.app.screens.reader
 
 import android.graphics.Color
+import android.os.SystemClock
+import android.os.Trace
+import libri.app.ink.FirstBakes
 import libri.app.kit.Confirm
 import libri.app.kit.Strings
 import libri.app.page.TextPages
@@ -8,7 +11,9 @@ import libri.app.platform.AndroidPen
 import libri.app.shared.KeptBooks
 import libri.app.shared.PdfMode
 import libri.app.shell.CrashLog
+import libri.app.shell.Timings
 import libri.app.shell.said
+import libri.core.library.OpenStep
 import libri.core.reader.customFamily
 import libri.core.reader.themeOf
 import libri.engine.book.ContentsEntry
@@ -44,12 +49,26 @@ internal fun ReaderScreen.open() {
     // A book still open from its last reading opens from what was kept: no file to open, no package to read.
     val kept = if (visiting) null else KeptBooks.take(app, book)
     CrashLog.step(if (kept != null) "book opened from what was kept" else "book opened from its file")
+    FirstBakes.arm()
+    opening = Timings.opening(askedAt, fromFile = kept == null).also { run ->
+        // What hyphenation cost the opening, told on its line: the counts now, against those when its line is kept.
+        val h = app.hyphens
+        val asked = h.asked.get()
+        val fresh = h.fresh.get()
+        val nanos = h.freshNanos.get()
+        run.also = { Strings.Settings.hyphenated(h.asked.get() - asked, h.fresh.get() - fresh, (h.freshNanos.get() - nanos) / 1_000_000L) }
+    }
     if (kept != null) openKept(kept) else openFile()
+}
+
+/** A step of the library's opening, marked on the opening's timeline where it is done. */
+private fun ReaderScreen.told(step: OpenStep) {
+    opening?.mark(when (step) { OpenStep.RECORD -> Strings.Settings.STEP_RECORD; OpenStep.FILE -> Strings.Settings.STEP_FILE; OpenStep.PLACE -> Strings.Settings.STEP_PLACE })
 }
 
 private fun ReaderScreen.openFile() {
     app.threads.load({
-        val r = runCatching { if (visiting) app.library.openVisitor(book) else app.library.open(book.id) }
+        val r = runCatching { if (visiting) app.library.openVisitor(book) else app.library.open(book.id) { told(it) } }
         // Not opened: whether Android took back the file's permission, to ask for its folder again.
         r to (r.isFailure && !visiting && BookAccess.lost(app, book))
     }) { (result, lost) ->
@@ -63,14 +82,23 @@ private fun ReaderScreen.openFile() {
         saved = got.position
         // A fonts-folder font is declared first so the book opens in it; one that fails must not stop the book.
         val folderFont = customFamily(app.settings.font)
+        // Its language checked against its text at its first opening only (its largest chapters parsed): then kept.
+        val known = knownLanguage()
         app.threads.reading {
             if (folderFont != null) runCatching { app.fonts.declare(folderFont) }
-            val parsed = runCatching {
-                val s = ChannelSource(got.file)
-                val b = TextBooks.open(s, names)
-                Opened(s, b, b.contents(), b.checkedLanguage())
+            Trace.beginSection("Libri package read")
+            val parsed = try {
+                runCatching {
+                    val s = ChannelSource(got.file)
+                    val b = TextBooks.open(s, names)
+                    Opened(s, b, b.contents(), known ?: b.checkedLanguage())
+                }
+            } finally {
+                Trace.endSection()
             }
+            val readAt = SystemClock.uptimeMillis()
             app.threads.main {
+                opening?.mark(Strings.Settings.STEP_PACKAGE, readAt)
                 if (closed) { parsed.getOrNull()?.source?.let { s -> app.threads.reading { runCatching { s.close() } } }; return@main }
                 parsed.onSuccess { o -> ready(o.source, o.book, o.contents, o.language) }.onFailure { e -> fail(errorWords(e)) }
             }
@@ -81,7 +109,7 @@ private fun ReaderScreen.openFile() {
 /** A book kept open from its last reading: its place from the library, then the reader made at once. */
 private fun ReaderScreen.openKept(k: KeptBooks.Kept) {
     // A file written over in place since it was kept (a sync tool) is opened afresh, not through its old zip directory.
-    app.threads.load({ if (k.source.sizeNow() != k.source.size) null else runCatching { app.library.reopen(book.id) } }) { result ->
+    app.threads.load({ if (k.source.sizeNow() != k.source.size) null else runCatching { app.library.reopen(book.id) { told(it) } } }) { result ->
         if (result == null) {
             CrashLog.step("its file changed since it was kept: opened from its file")
             KeptBooks.stale(app, k)
@@ -96,9 +124,10 @@ private fun ReaderScreen.openKept(k: KeptBooks.Kept) {
         }
         names = k.names
         val folderFont = customFamily(app.settings.font)
+        val known = knownLanguage() ?: k.language
         app.threads.reading {
             if (folderFont != null) runCatching { app.fonts.declare(folderFont) }
-            val language = runCatching { k.book.checkedLanguage() }.getOrDefault(k.book.details.language)
+            val language = known ?: runCatching { k.book.checkedLanguage() }.getOrDefault(k.book.details.language)
             app.threads.main {
                 if (closed) { KeptBooks.putBack(app, k); return@main }
                 ready(k.source, k.book, k.contents, language, k.words)
@@ -120,7 +149,7 @@ private fun ReaderScreen.openPdf() {
     // A picture as wide as the column is drawn about as wide as the screen.
     val pictureWidth = root.resources.displayMetrics.widthPixels.coerceIn(480, 1600)
     app.threads.load({
-        val r = runCatching { if (visiting) app.library.openVisitor(book) else app.library.open(book.id) }
+        val r = runCatching { if (visiting) app.library.openVisitor(book) else app.library.open(book.id) { told(it) } }
         r to (r.isFailure && !visiting && BookAccess.lost(app, book))
     }) { (result, lost) ->
         if (closed) { result.getOrNull()?.file?.let { f -> app.threads.reading { runCatching { f.close() } } }; return@load }
@@ -131,12 +160,15 @@ private fun ReaderScreen.openPdf() {
         channel = got.file
         saved = got.position
         val folderFont = customFamily(app.settings.font)
+        // Its language told from its words at its first opening only: then the record keeps it.
+        val known = knownLanguage()
         app.threads.reading {
             if (folderFont != null) runCatching { app.fonts.declare(folderFont) }
             val parsed = runCatching {
                 val descriptor = pdfDescriptor(context, book.file.uri) ?: throw IOException(Strings.Errors.MISSING)
+                val s = ChannelSource(got.file)
                 val d = try {
-                    PdfDoc(descriptor)
+                    PdfDoc(descriptor, s)
                 } catch (e: Exception) {
                     runCatching { descriptor.close() }
                     throw if (e is SecurityException) BookError(BookError.Kind.Locked, "asks for a password") else BookError(BookError.Kind.Damaged, "the renderer cannot read it")
@@ -145,13 +177,12 @@ private fun ReaderScreen.openPdf() {
                     if (d.locked) throw BookError(BookError.Kind.Locked, "asks for a password")
                     val n = d.pageCount
                     if (n <= 0) throw BookError(BookError.Kind.Damaged, "no pages")
-                    val s = ChannelSource(got.file)
                     val platform = PdfReflow(d)
                     val outline = runCatching { PdfOutline.read(s) }.getOrDefault(emptyList())
                     // Scanned pages are recognized ahead of the reader on the app's quietest thread, a few at a time ([ReflowBook.near]).
                     val b = ReflowBook(PdfPageText(s), n, platform, BookDetails(book.title, listOf(book.author), book.language, "", null), outline, app.made, book.fileKey, pictureWidth) { task -> app.threads.scans(task) }
-                    // Its language, when the shelf does not know it, from its first pages' words (kept on the shelf by `ready`).
-                    val language = if (book.language.isNotEmpty()) book.language else runCatching { TextLanguage.checked("", plainText(b.chapterBytes(0))) }.getOrDefault("")
+                    // Its language, when the record does not know it yet, from its first pages' words (kept by `ready`).
+                    val language = known ?: if (book.language.isNotEmpty()) book.language else runCatching { TextLanguage.checked("", plainText(b.chapterBytes(0))) }.getOrDefault("")
                     OpenedReflow(s, b, b.contents(), language, d, platform)
                 } catch (e: Throwable) {
                     runCatching { d.close() }
@@ -192,28 +223,49 @@ private fun plainText(chapter: ByteArray): String {
     return out.toString()
 }
 
+/**
+ * The book's language as its record keeps it once checked against its text ("" when its text could not tell); null
+ * before its first opening.
+ */
+private fun ReaderScreen.knownLanguage(): String? = book.language.takeIf { book.languageChecked }
+
 private fun ReaderScreen.ready(s: ChannelSource, b: TextBook, own: List<ContentsEntry>, language: String, words: ShapedWords? = null) {
     source = s
     text = b
     textLanguage = language
-    // A shelf record whose package named the language wrongly takes the text's.
-    if (language.isNotEmpty() && language != book.language) { val id = book.id; app.threads.load({ app.library.setLanguage(id, language) }) {} }
+    // The record keeps the language the text bears out (a package naming it wrongly overruled), and that it was checked.
+    // One whose text cannot tell is marked checked too, or its check would run at every opening (1.5 of the review).
+    val kept = language.ifEmpty { book.language }
+    if (!visiting && (kept != book.language || !book.languageChecked)) {
+        val id = book.id
+        app.threads.store { app.library.setLanguage(id, kept) }
+    }
     ownContents = own
     val c = withStart(own)
     contents = c
     val key = book.fileKey
     val pen = AndroidPen(app.text, app.pictures)
-    pen.pageDark = themeOf(app.settings).dark
-    pen.paperColor = parse(themeOf(app.settings).theme.bg, Color.WHITE)
+    val theme = themeOf(app.settings)
+    pen.pageDark = theme.dark
+    pen.paperColor = colorOf(theme.theme.bg, Color.WHITE)
     this.pen = pen
     lateinit var tp: TextPages
     val r = Reader(b, key, names, app.text, app.text, readingFamily(), app.made, app.threads, object : ReaderListener {
         override fun onPages(previous: Page?, current: Page, next: Page?) {
+            // Uncovered by the wait before the page came: the page ends the timeline.
+            opening?.markLast(Strings.Settings.STEP_HANDED, Strings.Settings.STEP_UNCOVERED)
+            // The opened time (a write) once the first page is here, not on its way.
+            if (!openedMarked) {
+                openedMarked = true
+                if (!visiting) { val id = book.id; app.threads.store { app.library.markOpened(id) } }
+            }
             marks.onPages(previous, current, next)
             tp.onPages(previous, current, next)
             refreshBookmark()
             outlineNext?.let { cfi -> outlineNext = null; marks.outline(cfi) }
         }
+        // Scrolled text: the saved line, found as its page was laid out, stands at the top before the page is first drawn.
+        override fun onLine(page: Page, top: Float) = landAt(page, top)
         override fun onIndexed(known: Int, total: Int) = tp.onIndexed(known, total)
         override fun onError(error: BookError) = tp.onError(error)
         // Chapters that cannot be laid out are passed over; told once while the book is open.
@@ -245,7 +297,10 @@ internal fun ReaderScreen.start() {
     // Opened from the paired audiobook: at the place heard; else where it was left.
     val at = arriving
     arriving = null
-    r.open(next, at ?: reflowPlace() ?: saved?.cfi, saved?.fraction ?: book.progress)
+    // Scrolled text lands with the line it was left at on top, not its page's first (landOnLine).
+    val place = at ?: reflowPlace() ?: saved?.cfi
+    lineTarget = place
+    r.open(next, place, saved?.fraction ?: book.progress, land = app.settings.scrollText)
 }
 
 /**

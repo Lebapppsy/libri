@@ -3,7 +3,7 @@ package libri.app.ink
 /**
  * The ink as AGSL programs (RuntimeShader): what makes a page's text look printed. They run once per page as it is
  * baked (InkLayer), never per frame. Steps and numbers follow the SVG ink filter in core (Inks.inkFilter); its fractal
- * noise is rebuilt with other random numbers, a different pattern with the same spread (docs/INK.md).
+ * noise is rebuilt with other random numbers, a different pattern with the same spread.
  */
 object Shaders {
     /**
@@ -209,7 +209,7 @@ object Shaders {
 
     /**
      * The lab inks (core LabInks) over the same picture of the page's letters. Lengths are device px; `L` is device px
-     * per lab px (density × type size / 17). The lab knew each pixel's distance to the edge; here the edge is the
+     * per lab px (density × type size / 17). The lab works from each pixel's distance to the edge; here the edge is the
      * coverage moved by roughness, weight and softness, and `footStrip` (FootStrip) gives each row's place in its line.
      * The bleed comes from a wider blur of the letters, halved, so no word is blurred. Where a letter covers a pixel its
      * ink is never lighter than `least`, the alpha at which the text reaches 4.5:1 over the page.

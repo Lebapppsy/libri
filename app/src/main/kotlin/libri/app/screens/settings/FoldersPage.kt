@@ -2,40 +2,33 @@ package libri.app.screens.settings
 
 import android.content.Context
 import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
 import libri.app.kit.WideKey
 import libri.app.kit.Confirm
 import libri.app.kit.Icon
+import libri.app.kit.JoinedRows
 import libri.app.kit.Key
-import libri.app.kit.IconMark
 import libri.app.kit.Label
-import libri.app.kit.SmallBox
+import libri.app.kit.Row
+import libri.app.kit.ShowRow
 import libri.app.kit.Strings
 import libri.app.kit.Tokens
-import libri.app.kit.equalRow
 import libri.app.screens.library.LibraryScreen
 import libri.app.shell.CrashLog
 import libri.core.library.agoWords
 import libri.core.library.folderPath
-import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
 import libri.core.model.FolderRecord
 import libri.core.platform.FolderRef
 
 /**
- * Folders: every book and audiobook folder in a row of its own, Add a folder and Add files, Rescan beside when it last
- * looked, and which shelves the library shows. The fonts folder has its own page.
+ * Folders, as one list: the book folders joined in one box, each with its close cell; Add a folder and Add files; when
+ * it last looked, and Rescan. The fonts folder has its own page.
  */
 class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
     /** What the page shows, read on the database thread; null until read. */
     private class Known(
         val folders: List<FolderRecord>,
         val books: List<BookRecord>,
-        val audiobooks: List<AudiobookRecord>,
-        /** Audio folders added with nothing in them yet. */
-        val keptAudio: List<FolderRef>,
         val fontsUri: String?,
     )
 
@@ -47,7 +40,7 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
         app.threads.load({
             app.fonts.read()
             // Not read: the page shows with no folders listed, and the failure is noted.
-            runCatching { Known(app.library.folders(), app.library.books(), app.audiobooks.list(), app.audiobooks.keptFolders(), app.fonts.folder()?.uri) }
+            runCatching { Known(app.library.folders(), app.library.books(), app.fonts.folder()?.uri) }
                 .onFailure { e -> CrashLog.step("settings: the library's folders not read (${e.javaClass.simpleName})") }
                 .getOrNull()
         }) { k ->
@@ -59,59 +52,54 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
     private val shelfScreen: LibraryScreen? get() = host.screens.all().firstOrNull() as? LibraryScreen
 
     override fun fill(context: Context) {
-        val s = app.settings
         val w = Strings.Settings
         val k = known
         if (k != null) {
-            val rows = ArrayList<View>()
-            // A folder can give books, audiobooks and fonts at once: removing one kind keeps access for the others.
-            val audioUris = k.audiobooks.mapNotNull { it.source.folder?.uri }.toSet() + k.keptAudio.map { it.uri }
-            if (s.books) {
-                for (f in k.folders) {
-                    val contents = Strings.Library.books(k.books.count { it.folderId == f.id })
-                    val keep = f.folder.uri in audioUris || f.folder.uri == k.fontsUri
-                    rows += folderRow(context, f.folder.name, countAndPlace(contents, f.folder)) {
-                        confirmRemove(f.folder.name, contents) { app.library.removeFolder(f.id, keep) }
-                    }
+            heading(w.YOUR_FOLDERS)
+            val box = JoinedRows(context)
+            // A folder can give books and fonts at once: removing the books keeps access for the fonts.
+            for (f in k.folders) {
+                val contents = Strings.Library.books(k.books.count { it.folderId == f.id })
+                val keep = f.folder.uri == k.fontsUri
+                folderRow(box, f.folder.name, countAndPlace(contents, f.folder)) {
+                    confirmRemove(f.folder.name, contents) { app.library.removeFolder(f.id, keep) }
                 }
-                val singles = k.books.count { it.folderId == null }
-                if (singles > 0) rows += folderRow(context, w.ONE_BY_ONE, Strings.Library.books(singles), null)
             }
-            if (rows.isEmpty()) add(Label(context, Tokens.BODY, muted = true).apply { text = w.NO_FOLDERS })
-            rows.forEachIndexed { i, r -> add(r, if (i > 0) Tokens.S3 else 0f) }
+            val singles = k.books.count { it.folderId == null }
+            if (singles > 0) folderRow(box, w.ONE_BY_ONE, Strings.Library.books(singles), null)
+            if (box.childCount == 0) add(Label(context, Tokens.BODY, muted = true).apply { text = w.NO_FOLDERS }) else add(box)
         }
-        val addFolder = WideKey(context, w.ADD_FOLDER, icon = Icon.FolderAdd, chevron = false).apply { onTap { adding(true) } }
-        val addFiles = WideKey(context, w.ADD_FILES, icon = Icon.FileAdd, chevron = false).apply { onTap { adding(false) } }
-        add(equalRow(context, listOf(addFolder, addFiles)), Tokens.S4)
-        if (k != null && (k.folders.isNotEmpty() || k.keptAudio.isNotEmpty() || k.audiobooks.any { it.source.folder != null })) {
-            val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val adds = JoinedRows(context)
+        adds.cells(
+            WideKey(context, w.ADD_FOLDER, icon = Icon.FolderAdd, chevron = false).apply { onTap { adding(true) } } to 1f,
+            WideKey(context, w.ADD_FILES, icon = Icon.FileAdd, chevron = false).apply { onTap { adding(false) } } to 1f,
+        )
+        add(adds, Tokens.S4)
+
+        if (k != null && k.folders.isNotEmpty()) {
+            heading(w.LOOKING_FOR_FILES)
             val at = app.lastLooked
-            line.addView(Label(context, Tokens.SMALL, muted = true).apply {
+            // When it last looked only shows; Rescan, the mark before the word as on the Add sheet, is the key.
+            val last = Label(context, Tokens.SMALL, muted = true).apply {
                 text = if (at == 0L) w.NOT_LOOKED else w.lastLooked(agoWords(at, System.currentTimeMillis()))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            line.addView(SmallBox(context, w.RESCAN, Icon.Refresh).apply { onTap { shelfScreen?.rescanAll { read() } } })
-            add(line, Tokens.S4)
+                gravity = Gravity.CENTER_VERTICAL
+                // In line with the rows' words above it.
+                setPadding(Tokens.dp(context, Row.PAD), 0, Tokens.dp(context, Tokens.S3), 0)
+            }
+            val rescan = WideKey(context, w.RESCAN, icon = Icon.Refresh, chevron = false).apply { onTap { shelfScreen?.rescanAll { read() } } }
+            val looking = JoinedRows(context)
+            looking.cells(last to 1f, rescan to 0f)
+            add(looking)
         }
     }
 
-    /** A folder (or the files picked one by one): a folder mark, its name, what it holds and where, a close mark. */
-    private fun folderRow(context: Context, name: String, under: String, remove: (() -> Unit)?): LinearLayout {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = Tokens.dp(context, Tokens.ROW)
-        }
-        row.addView(IconMark(context, Icon.Folder))
-        val text = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        text.addView(Label(context, Tokens.BODY).apply { this.text = name }.oneLine())
-        text.addView(Label(context, Tokens.SMALL, muted = true).apply { this.text = under }.oneLine())
-        row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Tokens.dp(context, Tokens.S4) })
-        if (remove != null) {
-            val x = Key(context, Icon.Close, Strings.Settings.removeNamed(name)).also { it.quiet = true }
-            x.onTap(remove)
-            row.addView(x, LinearLayout.LayoutParams(Tokens.dp(context, Tokens.TOUCH), Tokens.dp(context, Tokens.TOUCH)))
-        }
-        return row
+    /** A folder (or the files picked one by one) in the box: its mark, name, what it holds and where; its close cell. */
+    private fun folderRow(box: JoinedRows, name: String, under: String, remove: (() -> Unit)?) {
+        val row = ShowRow(box.context, name, under, icon = Icon.Folder)
+        if (remove == null) { box.row(row); return }
+        val x = Key(box.context, Icon.Close, Strings.Settings.removeNamed(name)).also { it.quiet = true }
+        x.onTap(remove)
+        box.cells(row to 1f, x to 0f)
     }
 
     /** Where a folder is, its own name left out of its path: "54 books · Internal storage". */
@@ -133,10 +121,7 @@ class FoldersPage : SettingsPage(Strings.Settings.FOLDERS) {
         }
     }
 
-    /**
-     * Adds a folder or files through the shelf, then reads the page again: to the audiobooks when they alone are shown,
-     * since a book folder added then would show up nowhere.
-     */
+    /** Adds a folder or files through the shelf, then reads the page again. */
     private fun adding(folder: Boolean) {
         val screen = shelfScreen ?: return
         if (folder) screen.shelf.addFolder { read() } else screen.shelf.addFiles { read() }

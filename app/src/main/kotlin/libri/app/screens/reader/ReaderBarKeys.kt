@@ -53,12 +53,6 @@ internal class ReaderBarKeys(private val screen: ReaderScreen) : ReaderBars.Acti
         })
     }
 
-    override fun chapterStep(way: Int) = screen.chapterStep(way)
-
-    override fun seeking(fraction: Double?) = screen.seeking(fraction)
-
-    override fun seek(fraction: Double) = screen.seek(fraction)
-
     override fun contents() = screen.host.sheets.show(ContentsSheet(screen))
 
     override fun text() = screen.host.sheets.show(ReadingSheet(screen, ReadingSheet.TEXT))
