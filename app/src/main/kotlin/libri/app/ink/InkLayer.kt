@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.SystemClock
 import android.util.Log
 import libri.app.shell.CrashLog
 import libri.core.reader.LabInk
@@ -40,15 +41,19 @@ class InkLayer(private val work: Work) {
         // The sheet compares by its key, as every paper bake makes a new one.
         val lab = params?.lab != null
         val same = params == this.params && sheet?.key == this.sheet?.key
-        val wasLab = this.params?.lab != null
-        val hadInk = this.params != null
         this.params = params
         this.sheet = sheet
         if (same) return
         version++
-        // Armed once per process and when the shader changes: the check reads a whole page back from the GPU.
-        if (params != null && (!armedOnce || (hadInk && lab != wasLab))) { checks = CHECKED_PAGES; armedOnce = true }
+        if (params == null) return
+        // Armed once per process and when the shader changes, Clean between or not: the check reads a whole page back from the GPU.
+        val was = inkedLab
+        inkedLab = lab
+        if (!armedOnce || (was != null && lab != was)) { checks = CHECKED_PAGES; armedOnce = true }
     }
+
+    /** Whether the last ink this layer had used the Lab shader; kept through Clean. Null before its first ink. */
+    private var inkedLab: Boolean? = null
 
     /** How many more pages are checked for coming back blank (Baker.blank) before they are shown. */
     private var checks = 0
@@ -75,16 +80,20 @@ class InkLayer(private val work: Work) {
                 return@onInkThread
             }
             val foot = if (lab != null && marks != null) FootStrip.shader(marks.lines, height) else null
+            val t0 = SystemClock.uptimeMillis()
             val letters = Baker.renderText(text, width, height)
             var picture: Bitmap? = null
             if (letters != null) {
                 val step = ceil(reachOf(p, given?.thirst ?: NO_SHEET.thirst)).toInt().coerceAtLeast(1)
+                val t1 = SystemClock.uptimeMillis()
                 val cover = Baker.coverage(text, width, height, step)
+                val t2 = SystemClock.uptimeMillis()
                 val inked = RenderNode("ink").neverDarkened()
                 inked.setPosition(0, 0, width, height)
                 val c = inked.beginRecording(width, height)
                 val drawn = try { draw(c, p, page, letters, width.toFloat(), height.toFloat(), given, foot, marks?.cap, cover, step.toFloat()) } finally { inked.endRecording() }
                 if (drawn) picture = Baker.render(inked, width, height)
+                FirstBakes.page(t1 - t0, t2 - t1, SystemClock.uptimeMillis() - t2)
                 if (picture != null && check && Baker.blank(picture)) {
                     CrashLog.step("ink came back blank")
                     picture = null
@@ -301,12 +310,6 @@ class InkLayer(private val work: Work) {
             return hi.toFloat()
         }
 
-        /** A color's relative luminance (WCAG), 0..1. */
-        private fun luminance(c: Int): Double {
-            fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
-            return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
-        }
-
         /** The type size the ink lab measured its lengths at, in CSS px. */
         private const val LAB_TYPE = 17f
 
@@ -315,3 +318,8 @@ class InkLayer(private val work: Work) {
     }
 }
 
+/** A color's relative luminance (WCAG), 0..1. */
+internal fun luminance(c: Int): Double {
+    fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
+    return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
+}
