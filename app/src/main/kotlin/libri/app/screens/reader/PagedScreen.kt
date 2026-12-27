@@ -42,6 +42,7 @@ import libri.core.reader.TurnAnimation
 import libri.core.reader.directionOf
 import libri.core.reader.keepsScreenOn
 import libri.core.reader.navigationOf
+import libri.core.reader.roomForTwo
 import libri.core.reader.nightLightShows
 import libri.core.reader.pageOfShare
 import libri.core.reader.withHalf
@@ -210,7 +211,7 @@ class PagedScreen(
     private val direction: String get() = directionOf(ownDirection, keptDirection, app.settings.pageDirection)
     private val rightToLeft: Boolean get() = direction == PageDirection.RTL
 
-    fun navigation(): Navigation = navigationOf(app.settings, direction, viewW > viewH)
+    fun navigation(): Navigation = navigationOf(app.settings, direction, roomForTwo(viewW, viewH))
 
     private fun applyNavigation(p: PicturePages) {
         val n = navigation()

@@ -47,13 +47,17 @@ object Timings {
         /** One of the two last steps, either first: `step` now, and the run ends with it when `other` came already. */
         fun markLast(step: String, other: String) = if (has(other)) end(step) else mark(step)
 
+        /** Android's animation speed; before Android 13 only whether animations are on can be asked. */
+        private fun animationScale(): Float =
+            if (Build.VERSION.SDK_INT >= 33) ValueAnimator.getDurationScale() else if (ValueAnimator.areAnimatorsEnabled()) 1f else 0f
+
         /** The last step: the run is kept for the report and its trace section ends. */
         fun end(step: String, at: Long = SystemClock.uptimeMillis()) {
             val line = synchronized(this) {
                 if (ended) return
                 if (!marked(step)) steps += StepAt(step, at)
                 ended = true
-                Strings.Settings.timeline(what, stepTimes(zero, steps), ValueAnimator.getDurationScale()) + (also?.invoke() ?: "")
+                Strings.Settings.timeline(what, stepTimes(zero, steps), animationScale()) + (also?.invoke() ?: "")
             }
             Trace.endAsyncSection(section, cookie)
             keep(line)

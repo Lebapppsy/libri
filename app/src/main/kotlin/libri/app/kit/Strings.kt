@@ -989,7 +989,10 @@ object Strings {
     object WhatsNew {
         val RELEASES: List<Pair<String, List<String>>> = listOf(
             "This build" to listOf(
-                "Libri 101 underneath: E-ink mode, a faster engine and first page, Android 13 and up.",
+                "Libri 105 underneath: better E-ink, drop caps and wide-screen margins, and search that minds no accents.",
+                "Page turns at the screen's full speed (120 or 144 Hz), which rests while you read.",
+                "A foldable's open screen shows one large page of a PDF or comic, not two small ones.",
+                "Runs on Android 12 and up, and on Huawei tablets with HarmonyOS 4.",
                 "A PDF reads as a book: its columns become one, and its tables, formulas and figures stay as pictures.",
                 "Scanned PDFs are read on the phone, only the pages near yours.",
                 "A zip of pictures opens as a comic, with three pages ready each way.",

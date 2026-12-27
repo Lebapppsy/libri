@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     lateinit var sheets: Sheets private set
 
     private lateinit var root: FrameLayout
+    private val rate = ScreenRate(this)
     private var insets = intArrayOf(0, 0, 0, 0)
     private val pickers = HashMap<Int, (Intent?) -> Unit>()
     private var nextPicker = 1
@@ -194,8 +195,9 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
 
-    /** Any touch or key re-arms a book's keep-awake. */
+    /** Any touch or key re-arms a book's keep-awake, and the display's fast rate. */
     override fun onUserInteraction() {
+        rate.used()
         (app.platform.system as? AndroidSystem)?.stillThere()
     }
 
@@ -242,6 +244,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        rate.close()
         if (app.activity === this) app.activity = null
         // The screens close with the activity; one that fails to let go must not keep the others from it.
         if (::screens.isInitialized) for (s in screens.all()) try { s.destroy() } catch (e: Exception) { /* the next is let go all the same */ }
@@ -579,7 +582,9 @@ class MainActivity : Activity() {
             untilTouch.clear()
         }
         val taken = super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) rate.held()
         val ended = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (ended) rate.released()
         if (ended && withThisTouch.isNotEmpty()) {
             for (i in withThisTouch.indices) withThisTouch[i]()
             withThisTouch.clear()

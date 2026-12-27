@@ -51,6 +51,12 @@ val NAV_GROUPS: List<NavigationGroup> = listOf(
 fun directionOf(own: String?, chosen: String?, everyBook: String): String =
     chosen ?: if (everyBook == PageDirection.RTL || own == PageDirection.RTL) PageDirection.RTL else PageDirection.LTR
 
+/**
+ * Whether a screen `w` by `h` shows two pages side by side by itself: one clearly wider than high (a tablet or a phone on
+ * its side). On a foldable's nearly square screen two would each be half the size of one, so it shows one.
+ */
+fun roomForTwo(w: Int, h: Int): Boolean = w > h * 1.2f
+
 /** What the sheet shows chosen. `wide`: a screen across, where the book's own way shows two pages side by side. */
 fun navigationOf(settings: AppSettings, direction: String, wide: Boolean): Navigation {
     val move = settings.pageMove
