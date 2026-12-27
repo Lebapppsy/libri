@@ -9,8 +9,10 @@ import android.graphics.Paint
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.RequiresApi
 import libri.app.shell.CrashLog
 import libri.core.reader.LabInk
 import libri.core.reader.LabPage
@@ -152,7 +154,7 @@ class InkLayer(private val work: Work) {
             c: Canvas, p: InkParams, page: Int, letters: Bitmap, width: Float, height: Float, sheet: Sheet? = null,
             foot: Shader? = null, caps: FloatArray? = null, cover: Bitmap? = null, step: Float = 1f,
         ): Boolean {
-            if (!Device.inkRuns) return false
+            if (Build.VERSION.SDK_INT < 33 || !Device.inkRuns) return false
             val l = p.lab
             if (l != null && Device.labInkBroken) return false
             val s = try {
@@ -174,6 +176,7 @@ class InkLayer(private val work: Work) {
         }
 
         /** The drop caps' boxes and sizes (PageLines.caps); the rest of the shader's places are empty boxes. */
+        @RequiresApi(33)
         private fun setCaps(s: RuntimeShader, caps: FloatArray?) {
             val boxes = FloatArray(PageLines.MOST_CAPS * 4)
             val sizes = FloatArray(PageLines.MOST_CAPS) { 1f }
@@ -185,7 +188,7 @@ class InkLayer(private val work: Work) {
             s.setFloatUniform("capSize", sizes)
         }
 
-        private fun linear(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+        private fun linear(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).blended()
 
         /** A page's seed: two numbers in the noise lattice's 251 cells. */
         private fun seedOf(page: Int): Pair<Float, Float> {
@@ -195,6 +198,7 @@ class InkLayer(private val work: Work) {
             return ((h ushr 1) % 251).toFloat() to ((h ushr 9) % 251).toFloat()
         }
 
+        @RequiresApi(33)
         private fun configure(p: InkParams, page: Int, letters: Bitmap, sheet: Sheet): RuntimeShader {
             val s = shader ?: RuntimeShader(Shaders.INK).also { shader = it }
             s.setColorUniform("inkColor", if (p.text == 0) 0 else p.text or (0xFF shl 24))
@@ -245,6 +249,7 @@ class InkLayer(private val work: Work) {
                 .also { flat = it }
 
         /** The shader for a lab ink, its numbers in device px for this page. */
+        @RequiresApi(33)
         private fun configureLab(p: InkParams, l: LabInk, page: Int, letters: Bitmap, sheet: Sheet, foot: Shader?): RuntimeShader {
             val s = lab ?: RuntimeShader(Shaders.LAB).also { lab = it }
             s.setColorUniform("inkColor", if (p.text == 0) 0 else p.text or (0xFF shl 24))

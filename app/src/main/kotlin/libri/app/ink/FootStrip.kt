@@ -3,6 +3,7 @@ package libri.app.ink
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Shader
+import android.os.Build
 import libri.engine.render.DisplayList
 import libri.engine.render.PageLines
 
@@ -40,6 +41,6 @@ object FootStrip {
         }
         // Read pixel for pixel, never blended between rows.
         return BitmapShader(Bitmap.createBitmap(px, 1, height, Bitmap.Config.ARGB_8888), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            .apply { filterMode = BitmapShader.FILTER_MODE_NEAREST }
+            .apply { if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_NEAREST }
     }
 }

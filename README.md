@@ -2,7 +2,7 @@
 
   <a href="https://github.com/Sadsnake1/libri/releases/latest"><img src="https://img.shields.io/github/v/release/Sadsnake1/libri?style=flat-square&labelColor=1a1a1a&color=8B5CF6" alt="Version"></a>
   <a href="https://github.com/Sadsnake1/libri/releases"><img src="https://img.shields.io/github/downloads/Sadsnake1/libri/total?style=flat-square&logo=github&logoColor=white&labelColor=1a1a1a&color=F59E0B" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Android-13%2B-10B981?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a" alt="Android 13+">
+  <img src="https://img.shields.io/badge/Android-12%2B-10B981?style=flat-square&logo=android&logoColor=white&labelColor=1a1a1a" alt="Android 12+">
   <a href="https://github.com/Sadsnake1/libri/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a1a" alt="MIT"></a>
   <img src="https://img.shields.io/badge/made%20with-%E2%99%A5-EC4899?style=flat-square&labelColor=1a1a1a" alt="Made with love">
 
@@ -84,7 +84,7 @@ The app itself uses just one: ML Kit, to translate and to read scanned pages rig
 
 ## Install
 
-Grab the APK from [Releases](../../releases) and open it on your phone. Android 13 or newer.
+Grab the APK from [Releases](../../releases) and open it on your phone. This fork runs on Android 12 or newer; the ink effects need 13.
 
 ## Special thanks
 

@@ -1,6 +1,7 @@
 package libri.app.ink
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Color
 import android.graphics.ColorSpace
@@ -20,7 +21,7 @@ import java.util.concurrent.Executor
 
 /**
  * Renders a RenderNode into a picture on the graphics chip, off the main thread: from Android 14 through a
- * HardwareBufferRenderer, on Android 13 through a HardwareRenderer drawing into an ImageReader.
+ * HardwareBufferRenderer, on Android 12 and 13 through a HardwareRenderer drawing into an ImageReader.
  */
 internal object Baker {
     /**
@@ -70,23 +71,23 @@ internal object Baker {
      */
     fun renderText(node: RenderNode, width: Int, height: Int): Bitmap? {
         if (width <= 0 || height <= 0) return null
-        return if (Build.VERSION.SDK_INT >= 34) Api34.renderText(node, width, height) else Api33.renderText(node, width, height)
+        return if (Build.VERSION.SDK_INT >= 34) Api34.renderText(node, width, height) else Api31.renderText(node, width, height)
     }
 
     /** Frees the kept text buffer on the ink thread, after what is queued there. Any thread. */
     fun dropText(work: Work) = onInkThread(work) {
-        if (Build.VERSION.SDK_INT >= 34) Api34.dropText() else Api33.dropText()
+        if (Build.VERSION.SDK_INT >= 34) Api34.dropText() else Api31.dropText()
     }
 
     /** On a background thread: draws `node` into a new buffer and waits for the graphics chip to finish it. */
     private fun draw(node: RenderNode, width: Int, height: Int): Bitmap? =
-        if (Build.VERSION.SDK_INT >= 34) Api34.draw(node, width, height) else Api33.draw(node, width, height)
+        if (Build.VERSION.SDK_INT >= 34) Api34.draw(node, width, height) else Api31.draw(node, width, height)
 
     /**
-     * Android 13's way: a HardwareRenderer, not opaque, drawing into an ImageReader's sRGB buffers, so the pictures are
+     * Android 12 and 13's way: a HardwareRenderer, not opaque, drawing into an ImageReader's sRGB buffers, so the pictures are
      * the same as [Api34]'s.
      */
-    private object Api33 {
+    private object Api31 {
         private var textReader: ImageReader? = null
         private var textRenderer: HardwareRenderer? = null
         /** The image the text's picture wraps: kept until the next text is drawn, or the buffer is let go. */
@@ -150,7 +151,7 @@ internal object Baker {
         }
 
         /** A reader of sRGB buffers the graphics chip draws in; where the phone refuses the builder, one of the older call's. */
-        private fun readerOf(width: Int, height: Int, maxImages: Int): ImageReader = try {
+        private fun readerOf(width: Int, height: Int, maxImages: Int): ImageReader = if (Build.VERSION.SDK_INT < 33) older(width, height, maxImages) else try {
             ImageReader.Builder(width, height)
                 .setMaxImages(maxImages)
                 .setDefaultHardwareBufferFormat(HardwareBuffer.RGBA_8888)
@@ -158,8 +159,10 @@ internal object Baker {
                 .setUsage(USAGE)
                 .build()
         } catch (_: Throwable) {
-            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, maxImages, USAGE)
+            older(width, height, maxImages)
         }
+
+        private fun older(width: Int, height: Int, maxImages: Int): ImageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, maxImages, USAGE)
 
         /**
          * Draws `node` with `renderer` into `reader` and waits for the picture. With `keepImage` its image is kept in
@@ -182,7 +185,8 @@ internal object Baker {
                 var handed = false
                 try {
                     // An empty (invalid) SyncFence means the buffer is already ready; SyncFence.await returns false on one.
-                    val drawn = acquired.fence.use { !it.isValid || it.await(Duration.ofSeconds(5)) }
+                    // Android 12 has no fence to ask: the draw above has waited until the picture was handed over.
+                    val drawn = Build.VERSION.SDK_INT < 33 || acquired.fence.use { !it.isValid || it.await(Duration.ofSeconds(5)) }
                     if (!drawn) return null
                     val buffer = acquired.hardwareBuffer ?: return null
                     val bitmap = try {
@@ -319,3 +323,6 @@ internal fun RenderNode.neverDarkened(): RenderNode {
     setForceDarkAllowed(false)
     return this
 }
+
+/** Read blended between its pixels; before Android 13 the paint says so, and does by default. */
+internal fun BitmapShader.blended(): BitmapShader = apply { if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR }

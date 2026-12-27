@@ -3,6 +3,7 @@ package libri.app.platform
 import android.graphics.Paint
 import android.graphics.text.LineBreaker
 import android.graphics.text.MeasuredText
+import android.os.Build
 import libri.engine.text.Hyphenator
 import libri.engine.text.RomanianSyllables
 import libri.engine.util.IntList
@@ -68,7 +69,10 @@ class Hyphens : Hyphenator {
         return try {
             val measured = MeasuredText.Builder(chars)
                 .appendStyleRun(t.paint, n, false)
-                .setComputeHyphenation(MeasuredText.Builder.HYPHENATION_MODE_NORMAL)
+                .apply {
+                    if (Build.VERSION.SDK_INT >= 33) setComputeHyphenation(MeasuredText.Builder.HYPHENATION_MODE_NORMAL)
+                    else @Suppress("DEPRECATION") setComputeHyphenation(true)
+                }
                 .build()
             var limit = measured.getWidth(0, n)
             val points = ArrayList<Int>()

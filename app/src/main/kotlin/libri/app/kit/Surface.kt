@@ -11,6 +11,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 import libri.app.platform.Device
 
 /**
@@ -26,7 +27,8 @@ class Surface private constructor() {
     var problem: String? = null
         private set
     private val shader: RuntimeShader? =
-        if (Device.emulator) { problem = "the emulator"; null }
+        if (Build.VERSION.SDK_INT < 33) { problem = "no runtime shaders before Android 13"; null }
+        else if (Device.emulator) { problem = "the emulator"; null }
         else try { RuntimeShader(SOURCE) } catch (e: RuntimeException) { problem = e.message ?: e.toString(); null }
     private val paint = Paint()
     private val plain = Plain()
@@ -84,7 +86,7 @@ class Surface private constructor() {
         val edgeLight = scaled(palette.edgeLight, st.rim)
         val edgeShade = scaled(palette.edgeShade, st.rim)
         val s = shader
-        if (s == null) {
+        if (s == null || Build.VERSION.SDK_INT < 33) {
             plain.draw(canvas, left, top, width, height, radius, radiusRight, lift, depthK, palette, density, hollow, blurK, dist, dark, light, edgeLight, edgeShade, dx, dy, edgeK)
             if (!hollow && outlined) outline(canvas, left, top, width, height, radius, radiusRight, palette, density, st)
             return

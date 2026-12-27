@@ -1,5 +1,6 @@
 package libri.app.shell
 
+import android.annotation.SuppressLint
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -10,6 +11,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -115,10 +117,7 @@ class MainActivity : Activity() {
             windowInsets
         }
 
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-            // Nothing left to close: to the background like Home, so an audiobook keeps playing.
-            if (!screens.back()) moveTaskToBack(true)
-        }
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
 
         screens.push(LibraryScreen())
         // A book sent from another app, once: Recents and a restored process hand over the same intent again.
@@ -130,6 +129,16 @@ class MainActivity : Activity() {
         app.windowMade?.invoke(this)
         if (savedInstanceState == null) tellUnexpectedEnd()
     }
+
+    /** Back: what is open closes; with nothing left to close, to the background like Home. */
+    private fun goBack() {
+        if (!screens.back()) moveTaskToBack(true)
+    }
+
+    /** Back before Android 13, which has no dispatcher for it; from 13 it is never called (enableOnBackInvokedCallback). */
+    @Deprecated("Deprecated in Java")
+    @SuppressLint("MissingSuperCall", "GestureBackNavigation")
+    override fun onBackPressed() = goBack()
 
     /** Libri ended on its own last time (a crash, or frozen): one line saying so, once for each such end, with Report a problem. */
     private fun tellUnexpectedEnd() {
@@ -175,11 +184,15 @@ class MainActivity : Activity() {
     private fun handleView(intent: Intent) {
         val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> try { intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) } catch (e: RuntimeException) { null }
+            Intent.ACTION_SEND -> try { streamOf(intent) } catch (e: RuntimeException) { null }
             else -> null
         }?.toString() ?: return
         (screens.all().firstOrNull() as? LibraryScreen)?.visitFromIntent(uri)
     }
+
+    private fun streamOf(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
 
     /** Any touch or key re-arms a book's keep-awake. */
     override fun onUserInteraction() {

@@ -15,7 +15,7 @@ android {
     defaultConfig {
         // The old app's id, kept so the update carries the reader's library over (docs/DATA.md).
         applicationId = "io.github.sadsnake1.libri"
-        minSdk = 33        // Android 13 and up: a call newer than 33 has a version check, 13 and 14 a way of their own
+        minSdk = 31        // Android 12 and up (Huawei's HarmonyOS 4 is 12 underneath): a call newer than 31 has a version check
         targetSdk = 37
         // Android installs an update only over a lower code, and updaters compare it. Above the old app's 1000
         // (android/version.properties) and above the 2000 that the earlier releases all carried.
@@ -79,7 +79,7 @@ android {
     // release is for phones (arm64-v8a), not ChromeOS's x86_64 (ChromeOsAbiSupport).
     lint {
         disable += listOf("AppCompatCustomView", "UseCompatLoadingForDrawables", "UseKtx", "ViewConstructor", "ChromeOsAbiSupport")
-        // A call newer than Android 13 (minSdk) with no check stops the release build: it would end Libri on 13 and 14
+        // A call newer than Android 12 (minSdk) with no check stops the release build: it would end Libri on 12 to 14
         // only, which no test on a newer phone shows. AppListCallsTest guards Java 21's list calls the same way.
         fatal += "NewApi"
     }
@@ -104,7 +104,7 @@ dependencies {
     // ML Kit's text recognizer, its model in the app (nothing downloaded): a scanned PDF's pages are read on the phone
     // so their text can be reflowed.
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    // AndroidX's annotations (RequiresApi, RequiresExtension), which mark the calls newer than Android 13 for lint. A few
+    // AndroidX's annotations (RequiresApi, RequiresExtension), which mark the calls newer than Android 12 for lint. A few
     // kilobytes, kept out of the APK by the shrinker. Upstream has them through Media3; here they are named.
     implementation("androidx.annotation:annotation:1.9.1")
     // JUnit 4 for the app's own tests only, as for the engine's and core's.

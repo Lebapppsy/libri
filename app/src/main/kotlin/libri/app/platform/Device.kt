@@ -3,6 +3,7 @@ package libri.app.platform
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import libri.app.kit.Surface
 import java.io.File
 
@@ -21,8 +22,12 @@ object Device {
     /** Set when the phone would not take the shader of the lab inks (Typed, Worn): those alone are then drawn clean. */
     @Volatile var labInkBroken = false
 
+    /** Whether the phone has runtime shaders at all: from Android 13. Under it (Huawei's tablets) the ink is drawn clean. */
+    @get:ChecksSdkIntAtLeast(api = 33)
+    val shaders: Boolean get() = Build.VERSION.SDK_INT >= 33
+
     /** Whether the ink runs, as far as is known: allowed, and its shader taken. */
-    val inkRuns: Boolean get() = inkAllowed && !inkBroken
+    val inkRuns: Boolean get() = shaders && inkAllowed && !inkBroken
 
     /** Whether the kit's shader runs (false on the emulator, where plain shadows stand in), and why not. */
     val kitShaded: Boolean get() = Surface.shared.shaded

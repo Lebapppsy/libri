@@ -1,6 +1,7 @@
 package libri.app.shell
 
 import android.animation.ValueAnimator
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
@@ -97,7 +98,7 @@ object Timings {
 
     /** Called first in App.onCreate: a new process, so a cold start begins at its start. */
     fun startCold() {
-        cold = Run(Strings.Settings.COLD_START, Process.getStartRequestedUptimeMillis(), "Libri cold start").also { it.mark(Strings.Settings.STEP_APP) }
+        cold = Run(Strings.Settings.COLD_START, if (Build.VERSION.SDK_INT >= 33) Process.getStartRequestedUptimeMillis() else Process.getStartUptimeMillis(), "Libri cold start").also { it.mark(Strings.Settings.STEP_APP) }
     }
 
     /** A book's opening, from `tappedAt`; `fromFile` false for one kept open from its last reading. */

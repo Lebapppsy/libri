@@ -78,7 +78,7 @@ class PaperPainter(private val work: Work) {
     private class Baked(val key: Key, val texture: Bitmap?, val veil: Bitmap?, val height: Height? = null, val back: Bitmap? = texture) {
         /** The back's texture to draw through a mesh (the Curl). */
         val mesh: BitmapShader? by lazy(LazyThreadSafetyMode.NONE) {
-            back?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR } }
+            back?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).blended() }
         }
     }
 
