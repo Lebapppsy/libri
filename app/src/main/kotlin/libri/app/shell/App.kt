@@ -148,6 +148,11 @@ class App : Application() {
 
     class Look(val night: Boolean)
 
+    /** Libri's version, its name and number: for the logs. */
+    val version: String by lazy {
+        try { packageManager.getPackageInfo(packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } } catch (e: Exception) { "?" }
+    }
+
     /** Day until the settings are read. */
     var look = Look(false)
         private set
@@ -156,7 +161,7 @@ class App : Application() {
         super.onCreate()
         // A new process: the cold start's timeline begins at its start (Timings).
         Timings.startCold()
-        crash = CrashLog(File(filesDir, "crash"))
+        crash = CrashLog(File(filesDir, "crash"), version)
         crash.install()
         crash.echo = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         // What this device's graphics can do, known once.
@@ -209,7 +214,7 @@ class App : Application() {
             BookInfo(info.title, info.authors.joinToString(", "), info.language, info.cover?.let { pictures.shrink(it) })
         }, background = { threads.background(it) })
         // A book renamed or moved in its folder gets a new id: its reading time follows it, what was made for it goes.
-        library.onRelink = { from, to -> stats.renameItem("book:$from", "book:$to"); made.drop(from) }
+        library.onRelink = { from, to -> stats.renameItem("book:${from.id}", "book:${to.id}"); made.drop(from.id) }
         library.onPurge = { id -> made.drop(id) }
         audiobooks = Audiobooks(platform.files, platform.storage, shrink = { pictures.shrink(it) })
         audiobooks.folderInUse = { uri -> library.folders().any { it.folder.uri == uri } }

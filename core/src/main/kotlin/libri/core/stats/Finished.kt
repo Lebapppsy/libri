@@ -5,7 +5,7 @@ import libri.core.library.sortable
 import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
 import libri.core.model.Review
-import libri.core.util.MONTHS_SHORT
+import libri.core.util.NameCollator
 import libri.core.util.shortDate
 import java.text.Collator
 import java.util.Calendar
@@ -110,7 +110,7 @@ fun finishedItems(
     Arrange.DATE,
 )
 
-/** The items for these keys, finished or not: the books picked on the shelf to share a review of. */
+/** The items for these keys, finished or not: books just marked finished, to be rated; those a picture was made of. */
 fun itemsForKeys(
     books: List<BookRecord>,
     audiobooks: List<AudiobookRecord>,
@@ -170,6 +170,12 @@ fun periodRange(period: String, offset: Int, now: Long, zone: TimeZone = TimeZon
     return PeriodRange(period, offset, localDate(y, m, monday, zone), localDate(y, m, monday + 7, zone))
 }
 
+/** The period books are of, for a picture of them: the year they were all finished in, or all time when they span more. */
+fun periodHolding(items: List<FinishedItem>, now: Long, zone: TimeZone = TimeZone.getDefault()): PeriodRange {
+    val years = items.mapTo(HashSet()) { yearOf(it.finishedOn, zone) }
+    return if (years.size == 1) periodRange(FinishedPeriod.YEAR, years.first() - yearOf(now, zone), now, zone) else periodRange(FinishedPeriod.ALL, 0, now, zone)
+}
+
 fun inRange(items: List<FinishedItem>, r: PeriodRange): List<FinishedItem> = items.filter { it.finishedOn >= r.start && it.finishedOn < r.end }
 
 fun only(items: List<FinishedItem>, include: String): List<FinishedItem> =
@@ -199,12 +205,6 @@ fun periodTitle(r: PeriodRange, zone: TimeZone = TimeZone.getDefault()): String 
     FinishedPeriod.YEAR -> yearOf(r.start, zone).toString()
     FinishedPeriod.MONTH -> monthYear(r.start, zone)
     else -> if (r.offset == 0) "This week" else "Week of ${shortDate(r.start, withYear = true, zone = zone)}"
-}
-
-/** For the period pill: a month as "Nov 2026" ("Sep", not en-GB's "Sept"); the rest as periodTitle. */
-fun periodShort(r: PeriodRange, zone: TimeZone = TimeZone.getDefault()): String {
-    if (r.period != FinishedPeriod.MONTH) return periodTitle(r, zone)
-    return "${MONTHS_SHORT[calendarAt(r.start, zone).get(Calendar.MONTH)]} ${yearOf(r.start, zone)}"
 }
 
 /** After a count: "this week", "the week of 10 Nov 2026", "in November", "in November 2025", "in 2026". */
@@ -240,38 +240,6 @@ object FinishedSort {
 }
 
 val FINISHED_SORTS: List<String> = listOf(FinishedSort.DATE, FinishedSort.STARS, FinishedSort.TITLE, FinishedSort.AUTHOR)
-
-/**
- * Names compared in the phone's language with case and marks aside and numbers by value. java.text cannot compare
- * numbers by value, so each run of digits is rewritten to sort so: its length's length, its length, its digits without
- * leading zeros ("7" becomes "117", "10" becomes "1210").
- */
-private class NameCollator {
-    private val collator: Collator = Collator.getInstance().apply {
-        strength = Collator.PRIMARY
-        decomposition = Collator.CANONICAL_DECOMPOSITION
-    }
-
-    fun compare(a: String, b: String): Int = collator.compare(numbered(a), numbered(b))
-
-    private fun numbered(text: String): String {
-        if (text.none { it in '0'..'9' }) return text
-        val out = StringBuilder(text.length + 8)
-        var i = 0
-        while (i < text.length) {
-            if (text[i] !in '0'..'9') {
-                out.append(text[i++])
-                continue
-            }
-            var from = i
-            while (i < text.length && text[i] in '0'..'9') i++
-            while (from < i - 1 && text[from] == '0') from++
-            val count = (i - from).toString()
-            out.append(count.length).append(count).append(text, from, i)
-        }
-        return out.toString()
-    }
-}
 
 /** The items in a FinishedSort order: Author by name (those without one last), then by title; the rest as arrange. */
 fun sortFinished(items: List<FinishedItem>, sort: String): List<FinishedItem> {

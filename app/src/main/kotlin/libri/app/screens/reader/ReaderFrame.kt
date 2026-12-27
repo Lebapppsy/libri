@@ -4,11 +4,14 @@ import libri.app.kit.Tokens
 import libri.core.reader.BookFont
 import libri.core.reader.BookFonts
 import libri.core.reader.BuiltInFont
+import libri.core.reader.EndMargins
 import libri.core.reader.StatusItem
 import libri.core.reader.bookCss
 import libri.core.reader.builtInFont
 import libri.core.reader.customFaceName
 import libri.core.reader.customFamily
+import libri.core.reader.endMargins
+import libri.core.reader.sideMargins
 import libri.engine.layout.LayoutSpec
 
 /*
@@ -26,8 +29,7 @@ internal fun ReaderScreen.readingFamily(): String {
         if (app.fonts.isDeclared(folderFont)) return customFaceName(folderFont)
         app.fonts.declareSoon(folderFont) { ok -> if (ok && !closed && reader != null) applySettings() }
     }
-    val shipped = builtInFont(app.settings.font) ?: BuiltInFont.LITERATA
-    return if (shipped == BuiltInFont.PHONE) "sans-serif" else shipped
+    return builtInFont(app.settings.font) ?: BuiltInFont.LITERATA
 }
 
 private fun ReaderScreen.folderBookFont(): BookFont? =
@@ -67,20 +69,26 @@ internal fun ReaderScreen.cardSafe(): IntArray {
     return intArrayOf(insets[0] + above, insets[1] + below)
 }
 
+/** What the top margin begins at: under the phone's bar and the status line over the text, in px. */
+private fun ReaderScreen.head(): Int =
+    if (topStrip()) stripHeight() else insets[0] + if (statusAboveShown()) band(false) else 0
+
+/** What the bottom margin ends at: over the status line under the text, in px. */
+private fun ReaderScreen.foot(): Int = viewH - if (statusShown()) footBand() else 0
+
+/** The top and bottom margins this page has the room for. */
+internal fun ReaderScreen.endMarginsNow(): EndMargins = endMargins(((foot() - head()) / density).toDouble(), app.settings)
+
 /** The text area in pixels: left, top, right, bottom. */
 internal fun ReaderScreen.area(): FloatArray {
     val s = app.settings
     val d = density
-    val above = if (statusAboveShown() && !topStrip()) band(false).toFloat() else 0f
-    val below = if (statusShown()) footBand().toFloat() else 0f
-    var left = insets[2] + s.marginLeft.toFloat() * d
-    var right = viewW - insets[3] - s.marginRight.toFloat() * d
-    // A wide screen keeps one centered column at most TEXT_EMS wide, some sixty to seventy letters a line.
-    val most = TEXT_EMS * s.fontSize.toFloat() * d
-    if (right - left > most) { val extra = (right - left - most) / 2; left += extra; right -= extra }
-    val head = if (topStrip()) stripHeight() else insets[0]
-    val top = head + above + s.marginTop.toFloat() * d
-    val bottom = viewH - below - s.marginBottom.toFloat() * d
+    val sides = sideMargins(((viewW - insets[2] - insets[3]) / d).toDouble(), s)
+    val left = insets[2] + sides.left.toFloat() * d
+    val right = viewW - insets[3] - sides.right.toFloat() * d
+    val ends = endMarginsNow()
+    val top = head() + ends.top.toFloat() * d
+    val bottom = foot() - ends.bottom.toFloat() * d
     return floatArrayOf(left, top, right, bottom)
 }
 
@@ -99,9 +107,6 @@ internal fun ReaderScreen.specNow(): LayoutSpec {
 
 /** The reader's style sheet; the shipped fonts are declared to the shaper under their settings ids. */
 private fun ReaderScreen.readerCss(): String = bookCss(app.settings, SHIPPED_FONTS, folderBookFont())
-
-/** The widest the text runs, in ems of the reading size. */
-private const val TEXT_EMS = 36f
 
 private val SHIPPED_FONTS: BookFonts =
     listOf(BuiltInFont.LITERATA, BuiltInFont.SANS, BuiltInFont.BASKERVILLE, BuiltInFont.MERRIWEATHER, BuiltInFont.READERLY, BuiltInFont.LEXEND)

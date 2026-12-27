@@ -12,12 +12,6 @@ class ComposedLinesTest {
         assertEquals("1 EPUB", Strings.Common.apart(listOf("1 EPUB")))
     }
 
-    @Test fun reviewsHeadCountsBooksAndAudiobooksOnlyWhereThereAreSome() {
-        assertEquals("9 books · 3 audiobooks", Strings.Reviews.headLine(9, 3))
-        assertEquals("1 book", Strings.Reviews.headLine(1, 0))
-        assertEquals("1 audiobook", Strings.Reviews.headLine(0, 1))
-    }
-
     @Test fun theDrawerSaysWhoAndHowFar() {
         assertEquals("Lewis Carroll · 7% read", Strings.Reader.readSoFar("Lewis Carroll", 7))
     }

@@ -42,8 +42,7 @@ import libri.core.reader.TurnAnimation
 import libri.core.reader.directionOf
 import libri.core.reader.keepsScreenOn
 import libri.core.reader.navigationOf
-import libri.core.reader.nightLightLevel
-import libri.core.reader.nightLightOf
+import libri.core.reader.nightLightShows
 import libri.core.reader.pageOfShare
 import libri.core.reader.withHalf
 import libri.engine.book.ContentsEntry
@@ -287,14 +286,14 @@ class PagedScreen(
             counter.layoutParams = lp
         }
         bars.repaint()
+        lightKey()
         // None on a still screen; a PDF's pages always slide, whatever is chosen.
         page.turnStyle = when {
             s.stillScreen -> TurnAnimation.NONE
             isPdf -> TurnAnimation.SLIDE
             else -> s.turnAnimation
         }
-        bars.still(s.stillScreen)
-        // No brightness slide along the edges on a still screen, as in a book: an e-reader has its own light.
+        // No brightness slide along the edges on a still screen, as in a book: the light key has it.
         page.gestures?.edgeSlide = !s.stillScreen
         page.gestures?.swipe = s.swipeToTurn
         phoneBars()
@@ -308,7 +307,7 @@ class PagedScreen(
         sys.keepScreenOn(keepsScreenOn(s))
         sys.setOrientation(s.orientation)
         sys.setBrightness(s.brightness?.toFloat() ?: -1f)
-        sys.volumeKeys(if (s.volumeKeys) { up -> onward(up == s.volumeUpForward) } else null)
+        sys.volumeKeys(if (s.volumeKeys) { up -> if (selection.picked != null) false else { onward(up == s.volumeUpForward); true } } else null)
         host.pageKeys = { k ->
             if (selection.picked != null) false else {
                 when (k) {
@@ -320,8 +319,11 @@ class PagedScreen(
                 true
             }
         }
-        bars.nightLight(nightLightLevel(nightLightOf(s.nightLights, app.palette.dark)) > 0)
+        lightKey()
     }
+
+    /** The light key says whether the night light is on in the half on screen: asked again when either changes. */
+    private fun lightKey() = bars.nightLight(nightLightShows(app.settings.nightLights, app.palette.dark))
 
     // ---- the page read ----
 
@@ -495,7 +497,6 @@ class PagedScreen(
                 PdfMode.set(host, book.id, true)
                 if (host.screens.top === this) host.screens.replace(ReaderScreen(book, visiting, startPage = shown))
             }
-            menu.item(Strings.Reader.GO_TO_PAGE, Icon.Turning) { pageNumber() }
             if (visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) { (host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(book.file.uri) }
         }
     }

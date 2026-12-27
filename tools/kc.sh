@@ -8,13 +8,13 @@
 #
 # It needs the Kotlin compiler's jars and JUnit 4. Every Gradle distribution has them in its lib
 # folder, so it looks there: $KOTLIN_LIB if set, then $GRADLE_HOME/lib, /opt/gradle-*/lib and the
-# Gradle wrapper's downloads under ~/.gradle. When none is found it runs the same thing through
+# Gradle wrapper's downloads under $GRADLE_USER_HOME (else ~/.gradle). When none is found it runs the same thing through
 # ./gradlew instead (the wrapper is added in stage 0).
 set -e
 cd "$(dirname "$0")/.."
 
 G=""
-for d in "$KOTLIN_LIB" "$GRADLE_HOME/lib" /opt/gradle-*/lib "$HOME"/.gradle/wrapper/dists/*/*/gradle-*/lib; do
+for d in "$KOTLIN_LIB" "$GRADLE_HOME/lib" /opt/gradle-*/lib "${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/*/*/gradle-*/lib; do
   if [ -n "$d" ] && ls "$d"/kotlin-compiler-embeddable-*.jar >/dev/null 2>&1; then G="$d"; break; fi
 done
 if [ -z "$G" ]; then
@@ -42,7 +42,7 @@ cp() { out=""; for p in "$@"; do [ -n "$p" ] && out="$out${out:+$SEP}$(native_pa
 # The first jar matching a pattern, in lib or lib/plugins; JUnit also in Gradle's download cache
 # (any build that ran its tests left it there).
 jar() { ls "$G"/$1 "$G"/plugins/$1 2>/dev/null | head -1; }
-cached() { ls "$HOME"/.gradle/caches/modules-2/files-2.1/$1 2>/dev/null | head -1; }
+cached() { ls "${GRADLE_USER_HOME:-$HOME/.gradle}"/caches/modules-2/files-2.1/$1 2>/dev/null | head -1; }
 STD=$(jar 'kotlin-stdlib-[0-9]*.jar')
 KC_JARS="$STD"
 for p in 'kotlin-compiler-embeddable-*.jar' 'kotlin-script-runtime-*.jar' 'kotlin-reflect-*.jar' 'kotlin-daemon-embeddable-*.jar' 'trove4j-*.jar' 'annotations-[0-9]*.jar' 'kotlinx-coroutines-core-jvm-*.jar'; do
@@ -66,6 +66,8 @@ build() {
   # Cleared first: a class whose source was deleted would otherwise stay and run.
   rm -rf $OUT/main; mkdir -p $OUT/main
   kotlinc -cp "$(cp "$STD")" -d $OUT/main $(find core/src/main engine/src/main desk/src/main -name "*.kt")
+  # What the modules read from their own jar (core's sync-model.bin).
+  for r in core/src/main/resources engine/src/main/resources; do if [ -d "$r" ]; then command cp -R "$r/." "$OUT/main/"; fi; done
 }
 case "$1" in
   build) build ;;
@@ -76,7 +78,9 @@ case "$1" in
     fi
     build
     rm -rf $OUT/test; mkdir -p $OUT/test
-    kotlinc -cp "$(cp "$STD" $OUT/main "$JUNIT_JAR" "$HAMCREST_JAR")" -d $OUT/test $(find core/src/test engine/src/test -name "*.kt")
+    # The tests see what is internal in the modules, as Gradle lets them.
+    kotlinc "-Xfriend-paths=$(native_path "$PWD/$OUT/main")" -cp "$(cp "$STD" "$PWD/$OUT/main" "$JUNIT_JAR" "$HAMCREST_JAR")" -d $OUT/test $(find core/src/test engine/src/test -name "*.kt")
+    for r in core/src/test/resources engine/src/test/resources; do if [ -d "$r" ]; then command cp -R "$r/." "$OUT/test/"; fi; done
     CLASSES=$(cd $OUT/test && find . -name "*Test.class" | sed 's#^./##; s#.class$##; s#/#.#g' | sort)
     # shellcheck disable=SC2086
     "$JAVA" -Djava.awt.headless=true -cp "$(cp "$STD" $OUT/main $OUT/test "$JUNIT_JAR" "$HAMCREST_JAR")" org.junit.runner.JUnitCore $CLASSES 2>&1 | grep -v "^Picked up"

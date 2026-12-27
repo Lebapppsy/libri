@@ -96,7 +96,7 @@ class LibraryScreen : Screen() {
         top.action(Icon.SortFilter, Strings.Library.SORT) {
             when (kindNow) {
                 STATS -> stats?.let { host.sheets.show(StatsPeriodSheet(it)) }
-                else -> host.sheets.show(SortFilterSheet(this))
+                else -> host.sheets.show(SortFilterSheet(shelf))
             }
         }
         top.action(Icon.Settings, Strings.Library.SETTINGS) {
@@ -123,7 +123,7 @@ class LibraryScreen : Screen() {
         pickDone = action(Icon.Done, Strings.Library.PICK_FINISHED) { finishPicked() }
         pickUndone = action(Icon.Undo, Strings.Library.PICK_UNFINISHED) { finishPicked() }
         pickInfo = action(Icon.Info, Strings.Library.PICK_DETAILS) {
-            shelf.pickedBooks().singleOrNull()?.let { host.sheets.show(BookSheet(this, it)) }
+            shelf.pickedBooks().singleOrNull()?.let { host.sheets.show(BookSheet(it)) }
         }
         pickShare = action(Icon.Share, Strings.Library.PICK_SHARE) {
             shelf.pickedBooks().singleOrNull()?.let { BookMenu.shareCopy(host, it) }
@@ -237,7 +237,7 @@ class LibraryScreen : Screen() {
     private fun paperAhead() {
         if (host.screens.all().lastOrNull() !== this) return
         val window = host.window.decorView
-        PaperPainter.ahead(host.app.threads, window.context.assets, PaperParams.now(host.app.settings),
+        PaperPainter.ahead(host.app.threads, PaperParams.now(host.app.settings),
             window.width, window.height, window.resources.displayMetrics.density)
     }
 
@@ -410,9 +410,8 @@ class LibraryScreen : Screen() {
             val found = Found(fresh, sounds?.fresh ?: emptyList(), skipped,
                 runCatching { app.library.likelyCopies(fresh.map { it.ref }) }.getOrDefault(emptyMap()), books?.removedFiles ?: emptyList())
             failedAll = books == null && (!withAudio || sounds == null)
-            Triple(found, ((books?.changed ?: 0) > 0) to ((sounds?.removed ?: 0) > 0), books?.unreadable ?: emptyList())
-        }) { (found, changes, unreadable) ->
-            val booksChanged = changes.first
+            Triple(found, (books?.changed ?: 0) > 0, books?.unreadable ?: emptyList())
+        }) { (found, booksChanged, unreadable) ->
             looking = false
             leftOutCount = found.onlyLeftOut().let { it.keys.size + it.removed.size }
             // A folder that stopped answering: said once a run, with the key that gives access again, after any list.
@@ -563,7 +562,7 @@ class LibraryScreen : Screen() {
      * shelves at once with Undo on a card, and leave Libri only when the card goes by itself. A second removal while a
      * card is up sends the first on its way at once; a Libri closed under the card leaves them in Libri. Main thread.
      */
-    fun removeLater(books: List<BookRecord>, audiobooks: List<AudiobookRecord>) {
+    private fun removeLater(books: List<BookRecord>, audiobooks: List<AudiobookRecord>) {
         if (books.isEmpty() && audiobooks.isEmpty()) return
         val app = host.app
         app.threads.load({ marksGoing(books) }) { question ->

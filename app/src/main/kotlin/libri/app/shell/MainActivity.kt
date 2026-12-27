@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     private var hideToast: (() -> Unit)? = null
 
     /** What a volume key does while a reading screen asks for it (SystemControls.volumeKeys). */
-    var volumeKeys: ((up: Boolean) -> Unit)? = null
+    var volumeKeys: ((up: Boolean) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -406,8 +406,8 @@ class MainActivity : Activity() {
             return true
         }
         val keys = volumeKeys
-        if (keys != null && sheets.open == null && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
-            keys(keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+        val volume = keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (volume && keys != null && sheets.open == null && keys(keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
             takenKey = keyCode
             if (Tokens.still) goWithKey()
             return true
@@ -621,7 +621,7 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The docked card laid over `area`, its box as wide as the area and centered on it; null puts it back in the middle.
+     * The docked card laid over `area`, its box as wide as the box drawn there and centered on it; null puts it back in the middle.
      * Set only when the place asked changes (the panel grows the margins it is given, so those are not compared), so a
      * layout pass that calls this asks for no other.
      */
@@ -643,15 +643,13 @@ class MainActivity : Activity() {
             }
             // Measured as the frame will measure it, its shadow's room round its box included, for the box's height.
             val room = (view as? Panel)?.room ?: 0
-            view.measure(View.MeasureSpec.makeMeasureSpec(area.width + 2 * room, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.AT_MOST))
-            want.width = area.width
+            val inset = screens.top.dockInset()
+            view.measure(View.MeasureSpec.makeMeasureSpec(area.width - 2 * inset + 2 * room, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.AT_MOST))
+            want.width = area.width - 2 * inset
             want.gravity = Gravity.TOP or Gravity.START
-            want.leftMargin = x
+            want.leftMargin = x + inset
             want.rightMargin = 0
-            // Across the area's middle; or at its foot, inside it, a little above its edge (the player's cover).
-            val box = view.measuredHeight - 2 * room
-            want.topMargin = if (screens.top.dockAtFoot(area)) y + area.height - box - Tokens.dp(this, Tokens.S3)
-            else y + (area.height - box) / 2
+            want.topMargin = y + (area.height - (view.measuredHeight - 2 * room)) / 2
         }
         val asked = listOf(want.width, want.gravity, want.leftMargin, want.rightMargin, want.topMargin)
         if (asked == dockAsked) return

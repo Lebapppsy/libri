@@ -7,7 +7,7 @@ plugins { id("com.android.application") }
 
 // The release this source makes: its APK is Libri-<n>.apk, its tag v<n>, its version name the same number.
 // One more than the newest v* tag; set before each release is built (docs/RELEASING.md).
-val releaseNumber = 101
+val releaseNumber = 105
 
 android {
     namespace = "libri.app"
@@ -87,7 +87,11 @@ android {
     androidResources { noCompress += "ttf" }
     // The app's own tests (src/test) run on the computer against Android's stubs: they test what needs no phone, and
     // anything that calls into Android fails loudly rather than getting a quiet default.
-    testOptions { unitTests.isReturnDefaultValues = false }
+    testOptions {
+        unitTests.isReturnDefaultValues = false
+        // A class to a process, some side by side: the longest is two minutes.
+        unitTests.all { it.maxParallelForks = 3 }
+    }
 }
 
 dependencies {

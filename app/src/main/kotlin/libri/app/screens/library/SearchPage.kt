@@ -61,7 +61,7 @@ class SearchPage(context: Context, private val screen: LibraryScreen) : FrameLay
         val cell = screen.shelf.bareCell()
         cell.isClickable = true
         cell.setOnClickListener { item(cell)?.let { screen.open(it) } }
-        cell.setOnLongClickListener { item(cell)?.let { screen.host.sheets.show(BookSheet(screen, it)) }; true }
+        cell.setOnLongClickListener { item(cell)?.let { screen.host.sheets.show(BookSheet(it)) }; true }
         return cell
     }
 

@@ -78,8 +78,11 @@ object HitTest {
         return Place(place.chapter, l.segNode[start.s], l.segFrom[start.s] + start.k) to Place(place.chapter, l.segNode[end.s], last)
     }
 
-    /** Adds to `into` the rectangles covering the text from `from` to `to` (not included) on page `page`, one per row. */
-    fun rects(l: ChapterLayout, words: WordCache, page: Int, from: Place, to: Place, into: FloatList) {
+    /**
+     * Adds to `into` the rectangles covering the text from `from` to `to` (not included) on page `page`, one per row.
+     * `underLetters`: each ends just under its row's letters, not at the row's foot, which stands far off in wide-set lines.
+     */
+    fun rects(l: ChapterLayout, words: WordCache, page: Int, from: Place, to: Place, into: FloatList, underLetters: Boolean = false) {
         if (page < 0 || page >= l.pageCount || from >= to) return
         val first = l.pageRow[page]
         val pageTop = l.rowY[first]
@@ -115,9 +118,18 @@ object HitTest {
             }
             if (lo.isNaN()) continue
             val top = l.rowY[row] - pageTop
-            into.add(lo); into.add(top); into.add(hi); into.add(top + l.rowHeight[row])
+            var foot = l.rowHeight[row]
+            if (underLetters) {
+                var size = 0f
+                for (s in l.rowSeg0[row] until l.rowSeg1[row]) size = maxOf(size, l.segSize[s])
+                if (size > 0f) foot = minOf(foot, l.rowBase[row] - l.rowY[row] + size * UNDER)
+            }
+            into.add(lo); into.add(top); into.add(hi); into.add(top + foot)
         }
     }
+
+    /** How far under the letters' line a line under them stands, in their size: clear of a g's tail. */
+    private const val UNDER = 0.36f
 
     /** The text from `from` to `to` (not included) as the page shows it: white space folded, line breaks kept, no soft hyphens. */
     fun text(l: ChapterLayout, from: Place, to: Place): String {

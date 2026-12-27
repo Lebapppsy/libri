@@ -15,6 +15,7 @@ import libri.core.library.restoreBackup
 import libri.core.library.restoreIfEmpty
 import libri.core.library.whenIdle
 import libri.core.library.withBackup
+import libri.core.library.writeWhole
 import libri.core.platform.Files
 import libri.core.platform.MemoryStorage
 import libri.core.platform.Storage
@@ -240,6 +241,37 @@ class LibraryBackupTest {
         assertEquals(mapOf("fraction" to 0.5), wiped.get("positions", "b1"))
     }
 
+    @Test fun aCoverChosenAnewIsSavedAnew() {
+        val files = appFiles()
+        val s = library(files)
+        val backup = LibraryBackup(s, files, timers)
+        backup.flush(true)
+        // The reader puts another picture on the book: the copy of the first is not the book's cover any more.
+        writeWhole(coverFile(files, "b1"), byteArrayOf(4, 5, 6, 7))
+        coverFile(files, "b1").setLastModified(System.currentTimeMillis() + 5000)
+        backup.flush(true)
+        val covers = lostCovers(files)
+        restoreIfEmpty(MemoryStorage(), covers)
+        assertArrayEquals(byteArrayOf(4, 5, 6, 7), coverFile(covers, "b1").readBytes())
+    }
+
+    @Test fun aCopyThatFailedIsTriedAgain() {
+        val files = appFiles()
+        val s = library(files)
+        var full = true
+        val filling = object : Storage by s {
+            override fun entries(store: String): List<Pair<String, Any?>> = if (full) throw IOException("the disk is full") else s.entries(store)
+        }
+        val backup = LibraryBackup(filling, files, timers)
+        backup.changed()
+        backup.flush()
+        assertFalse(files.appFile(BACKUP_FILE).exists())
+        full = false
+        // Nothing changed since, but what changed before is in no copy yet.
+        backup.flush()
+        assertTrue(files.appFile(BACKUP_FILE).exists())
+    }
+
     @Test fun tellsWhenACopyCannotBeWritten() {
         val files = appFiles()
         val s = library(files)
@@ -419,6 +451,16 @@ class LibraryFileTest {
         assertArrayEquals(byteArrayOf(1, 2, 3), coverFile(toFiles, "b1").readBytes())
     }
 
+    /** A library file written by the build before the review (23 December 2026): all of it comes in. */
+    @Test fun aLibraryOfAnEarlierLibriComesInWhole() {
+        val bytes = javaClass.getResourceAsStream("/before/library.json")!!.use { it.readBytes() }
+        val to = MemoryStorage()
+        importLibrary(to, FakeLibraryFiles(tmp.newFolder()), bytes)
+        fun field(store: String, key: String, name: String) = (to.get(store, key) as Map<*, *>)[name]
+        assertEquals(listOf("One", "epubcfi(/6/4)", "e", "Hello"), listOf(field("books", "b1", "title"), field("positions", "b1", "cfi"), field("bookmarks", "b1:x", "excerpt"), field("highlights", "b1:h", "text")))
+        assertEquals(300, ((field("audiobooks", "a1", "resume") as Map<*, *>)["positionMs"] as Number).toInt())
+    }
+
     @Test fun anExportWrittenAsItGoesIsTheSameFile() {
         // Made as one text holding every cover in base64, the export would take several times a large library's size in
         // memory. Written to a stream store by store and cover by cover, it is the same file, byte for byte.
@@ -470,7 +512,7 @@ class LibraryFileTest {
         val file = java.io.File(dir, "cover.jpg")
         val other = java.io.File(file.path + ".part")
         other.writeText("another writer, mid-write")
-        libri.core.library.writeWhole(file, "mine".toByteArray())
+        writeWhole(file, "mine".toByteArray())
         assertEquals("mine", file.readText())
         assertEquals("another writer, mid-write", other.readText())
         // And no part of its own is left behind.

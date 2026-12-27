@@ -132,8 +132,8 @@ class ReaderScreen(
         TranslatePanel(app, { translation ?: Translation(app).also { translation = it } }, book.id) { bookLanguage }
     }
     internal val searchState = SearchState()
-    /** A search's find or a jump's sentence just gone to: its words are outlined when its page arrives. */
-    internal var outlineNext: String? = null
+    /** The sentence a jump opens the book at: underlined when its page arrives. */
+    internal var underlineNext: String? = null
 
     internal val statusLines = ReaderStatus(this)
     private val touches = ReaderTouches(this)
@@ -267,14 +267,20 @@ class ReaderScreen(
     override fun onSize(width: Int, height: Int) {
         viewW = width
         viewH = height
-        if (!opened) start() else applySettings()
+        if (opened) resized() else start()
+    }
+
+    /** The page has another room: the phone was turned, or its bars came or went. */
+    private fun resized() {
+        applySettings()
+        (host.sheets.open as? MarginsCard)?.resized()
     }
 
     override fun chapterAfter(page: Page): String? = chapterNameAfter(page)
 
     override fun openChapterAfter(page: Page) = goToChapterAfter(page)
 
-    override fun onPage(page: Page) {
+    override fun onPage(page: Page, turn: Boolean) {
         if (bars.shown) paperBands()
         val before = shownPage
         val turned = before != null && (before.chapter != page.chapter || before.index != page.index)
@@ -606,7 +612,7 @@ class ReaderScreen(
         if (next.contentEquals(insets)) return
         next.copyInto(insets)
         paint()
-        if (opened) applySettings() else start()
+        if (opened) resized() else start()
     }
 
     override fun onPalette() = bars.repaint()
@@ -698,7 +704,7 @@ class ReaderScreen(
      * The page under view height `y`: the shown one, or with scrolled text the one before or after. What a finger points
      * at is asked of that page from its own top, or a long press on the next one would find nothing.
      */
-    private fun pageUnder(y: Float): PageOnScreen? {
+    internal fun pageUnder(y: Float): PageOnScreen? {
         val tp = pages ?: return null
         val shown = tp.current ?: return null
         val top = tp.top + tp.scrolled
@@ -717,7 +723,7 @@ class ReaderScreen(
     }
 
     /** Where page `p` stands on screen now; null when it is not on it. */
-    private fun topOf(p: Page): Float? {
+    internal fun topOf(p: Page): Float? {
         val tp = pages ?: return null
         val top = tp.top + tp.scrolled
         if (samePage(tp.current, p)) return top
@@ -766,7 +772,7 @@ class ReaderScreen(
 
     /** A search's find: its page, and its words outlined on it for a few seconds. */
     internal fun goToFound(cfi: String) {
-        outlineNext = cfi
+        marks.outline(cfi, under = false)
         goToMark(cfi)
     }
 

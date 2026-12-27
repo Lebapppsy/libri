@@ -7,12 +7,15 @@ import libri.app.kit.BackPill
 import libri.app.kit.Strings
 import libri.engine.place.Place
 
-/** Jumps about a book of text and the way back: the Back to reading pill and the slider's tick. */
+/**
+ * Jumps about a book of text and the way back: the Back to reading pill and the slider's tick.
+ */
 internal class ReaderJumps(private val screen: ReaderScreen) {
     /** Where the reader was before the last jump (the slider's tick), as a share of the book; null for none. */
     var wasAt: Double? = null
     /** Where the last jump left from: the pill goes there. */
     private var backPlace: Place? = null
+    private var backText = Strings.Reader.BACK_TO_READING
     /** Pages turned since the jump (-1 until it lands): after a few the pill goes. */
     private var turnsAway = 0
     private lateinit var backPill: BackPill
@@ -21,11 +24,16 @@ internal class ReaderJumps(private val screen: ReaderScreen) {
 
     /** The pill, hidden until a jump; closing it also takes the tick off the slider. */
     fun makePill(context: Context): BackPill {
-        backPill = BackPill(context, Strings.Reader.BACK_CLOSE, { goBack() }, { backPlace = null; wasAt = null; showBack() }).apply {
-            text = Strings.Reader.BACK_TO_READING
+        backPill = BackPill(context, Strings.Reader.BACK_CLOSE, { goBack() }, { putAway() }).apply {
             visibility = View.GONE
         }
         return backPill
+    }
+
+    private fun putAway() {
+        backPlace = null
+        wasAt = null
+        showBack()
     }
 
     fun turned() {
@@ -41,7 +49,7 @@ internal class ReaderJumps(private val screen: ReaderScreen) {
     fun leftFrom(place: Place, number: Int) {
         backPlace = place
         turnsAway = -1
-        backPill.text = if (number >= 0) Strings.Reader.backToPage(number + 1) else Strings.Reader.BACK_TO_READING
+        backText = if (number >= 0) Strings.Reader.backToPage(number + 1) else Strings.Reader.BACK_TO_READING
         showBack()
         cancelPutAway?.invoke()
         cancelPutAway = screen.app.threads.later(BACK_MS) { if (!screen.closed && backPlace === place) { backPlace = null; showBack() } }
@@ -61,6 +69,7 @@ internal class ReaderJumps(private val screen: ReaderScreen) {
     fun showBack() {
         if (!::backPill.isInitialized) return
         val on = backPlace != null && !screen.bars.shown
+        backPill.text = backText
         backPill.visibility = if (on) View.VISIBLE else View.GONE
         if (!on) return
         val band = if (screen.statusShown()) screen.footBand().toFloat() else 0f

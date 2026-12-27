@@ -210,7 +210,7 @@ class ReaderSelection internal constructor(private val screen: ReaderScreen, pri
             onClose = { dismissed ->
                 bar = null
                 barHighlight = null
-                // Back, or a color, ends the selection with the popup; a button that opened something else leaves it.
+                // Back, a color or Listen ends the selection with the popup; a button that opened something else leaves it.
                 if (dismissed && highlight == null) {
                     sel = null
                     layer.clear()

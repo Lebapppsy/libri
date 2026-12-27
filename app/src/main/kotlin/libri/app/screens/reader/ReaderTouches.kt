@@ -19,6 +19,8 @@ internal class ReaderTouches(private val screen: ReaderScreen) : Gestures.Listen
         screen.selection.tap(x, y) { if (screen.pages?.wordless != false || !screen.pictures.openPictureAt(x, y)) tapZone(x, y) }
     }
 
+    override fun onMenu() = screen.showBars(true)
+
     private fun tapZone(x: Float, y: Float) {
         if (screen.bars.shown || screen.selection.active) return
         val s = screen.app.settings
@@ -26,7 +28,7 @@ internal class ReaderTouches(private val screen: ReaderScreen) : Gestures.Listen
         val turns = s.tapToTurn && (!s.scrollText || s.scrollTaps)
         // Read right to left, the sides swap: the left one turns forward.
         val tx = if (s.pageDirection == PageDirection.RTL) screen.page.width - x else x
-        when (tapAction(turns, tx.toDouble(), screen.page.width.toDouble(), screen.page.height.toDouble(), s.tapZones, y.toDouble())) {
+        when (tapAction(turns, tx.toDouble(), screen.page.width.toDouble())) {
             TapAction.PREV -> screen.page.turn(-1)
             TapAction.NEXT -> screen.page.turn(1)
             else -> screen.showBars(true)

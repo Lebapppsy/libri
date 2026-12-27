@@ -9,7 +9,6 @@ import libri.app.kit.Segments
 import libri.app.kit.SheetPanel
 import libri.app.kit.Strings
 import libri.app.kit.Tokens
-import libri.app.kit.cardTitle
 import libri.app.shell.Sheet
 import libri.core.reader.NAV_GROUPS
 import libri.core.reader.NavGroup
@@ -30,25 +29,18 @@ class ViewSheet(private val screen: PagedScreen) : Sheet() {
         val panel = SheetPanel(context, null, host.bottomInset())
         var now: Navigation = screen.navigation()
         val tracks = HashMap<String, Segments>()
-        fun cardsOf(id: String): List<Pair<String, String>> {
-            val g = NAV_GROUPS.first { it.id == id }
-            // Content, the third fit, is the app's word; the sheet's older cards keep theirs in core.
-            return if (id == NavGroup.FIT) g.cards + (PageFit.CONTENT to Strings.Paged.FIT_CONTENT) else g.cards
-        }
-        val fits = cardsOf(NavGroup.FIT).map { it.first }
         fun paint() {
             tracks[NavGroup.PAGES]?.enabled(!pagesInert(now.move))
             tracks[NavGroup.FIT]?.enabled(!fitInert(now.move))
-            tracks[NavGroup.FIT]?.selected = fits.indexOf(now.fit).coerceAtLeast(0)
+            tracks[NavGroup.FIT]?.selected = if (now.fit == PageFit.WIDTH) 0 else 1
         }
-        fun group(id: String): LinearLayout {
+        fun group(id: String): TrackGroup {
             val g = NAV_GROUPS.first { it.id == id }
-            val cards = cardsOf(id)
-            val keys = cards.map { it.first }
+            val keys = g.cards.map { it.first }
             // The reading direction as arrows, said in words.
             val arrows = id == NavGroup.DIRECTION
-            val labels = if (arrows) keys.map { if (it == PageDirection.RTL) "←" else "→" } else cards.map { it.second }
-            val track = Segments(context, labels, if (arrows) cards.map { it.second } else null)
+            val labels = if (arrows) keys.map { if (it == PageDirection.RTL) "←" else "→" } else g.cards.map { it.second }
+            val track = Segments(context, labels, if (arrows) g.cards.map { it.second } else null)
             track.selected = keys.indexOf(valueOf(now, id)).coerceAtLeast(0)
             track.onPick { i ->
                 if ((id == NavGroup.PAGES && pagesInert(now.move)) || (id == NavGroup.FIT && fitInert(now.move))) {
@@ -61,7 +53,7 @@ class ViewSheet(private val screen: PagedScreen) : Sheet() {
             }
             if (arrows) track.icons(keys.map { Icon.ArrowUp to (if (it == PageDirection.RTL) -90f else 90f) })
             tracks[id] = track
-            return column(context, g.name, track)
+            return TrackGroup(context, g.name, track)
         }
         panel.body.addView(row(context, group(NavGroup.FIT), group(NavGroup.PAGES)), wide())
         panel.body.addView(group(NavGroup.MOVE), wide())
@@ -70,20 +62,12 @@ class ViewSheet(private val screen: PagedScreen) : Sheet() {
             val pdf = Segments(context, listOf(Strings.Paged.LIGHT_PAGES, Strings.Paged.DARK_PAGES))
             pdf.selected = if (screen.pdfDark()) 1 else 0
             pdf.onPick { i -> screen.pdfDark(i == 1) }
-            panel.body.addView(row(context, direction, column(context, Strings.Paged.PDF_PAGES, pdf)), wide())
+            panel.body.addView(row(context, direction, TrackGroup(context, Strings.Paged.PDF_PAGES, pdf)), wide())
         } else {
             panel.body.addView(row(context, direction, null), wide())
         }
         paint()
         return panel
-    }
-
-    private fun column(context: Context, name: String, track: View): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        clipChildren = false
-        clipToPadding = false
-        addView(cardTitle(context, name))
-        addView(track, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     /** Two groups side by side, sharing the width (the second may be none: the first then keeps half). */

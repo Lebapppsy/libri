@@ -16,6 +16,7 @@ import libri.app.ink.InkLayer
 import libri.app.ink.InkParams
 import libri.app.ink.PaperPainter
 import libri.app.ink.PaperParams
+import libri.app.kit.Tokens
 import libri.app.kit.libri
 import libri.app.shell.CrashLog
 import libri.core.reader.HighlightLine
@@ -66,7 +67,7 @@ class PageView(context: Context) : View(context), PageSource.Listener {
     private var touchY = 0f
 
     /** Made on the first look; their pictures go when the view leaves the window. */
-    val paper: PaperPainter by lazy { PaperPainter(context.libri.threads, context.assets) }
+    val paper: PaperPainter by lazy { PaperPainter(context.libri.threads) }
     internal val ink: InkLayer by lazy { InkLayer(context.libri.threads) }
     /** A flat paper (colors()), or the reading theme's (look()). */
     internal var flat = true
@@ -141,7 +142,7 @@ class PageView(context: Context) : View(context), PageSource.Listener {
     internal var shift = 0f
 
     /**
-     * A book read right to left (the reader's Page direction): forward is a drag to the right, the next page
+     * A book read right to left (its Reading direction): forward is a drag to the right, the next page
      * slides in from the left and the Curl lifts the left edge (drawn mirrored, its stills too, so the words read right).
      */
     var rightToLeft = false
@@ -283,6 +284,9 @@ class PageView(context: Context) : View(context), PageSource.Listener {
     /** The finger moved scrolled text `dy` px; false when nothing moved (ScrolledText.drag). */
     fun pan(dy: Float): Boolean = scroll.drag(dy)
 
+    /** Whether the shown page is its chapter's last: scrolled text does not run on under it. */
+    val endsChapter: Boolean get() = source?.endsChapter(0) == true
+
     /** Opens the chapter after kept page `offset` (its last): a turn when its first page is kept next, else via the source. */
     internal fun openChapterAfter(offset: Int) {
         val s = source ?: return
@@ -409,6 +413,8 @@ class PageView(context: Context) : View(context), PageSource.Listener {
     internal val markLines by lazy { MarkerLines(resources.displayMetrics.density) }
     internal var outlineRects = FloatArray(0)
     internal var outlineColor = 0
+    /** A line under each rectangle, in place of a box round it. */
+    internal var outlineUnder = false
     internal val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
@@ -428,9 +434,10 @@ class PageView(context: Context) : View(context), PageSource.Listener {
         invalidate()
     }
 
-    /** A search's find outlined on the shown page, in view px; gone at the next turn or with an empty array. */
-    fun outline(rects: FloatArray, color: Int) {
-        if (outlineRects.contentEquals(rects) && color == outlineColor) return
+    /** A search's find outlined on the shown page, or a sentence gone to underlined (`under`), in view px; gone at the next turn or with an empty array. */
+    fun outline(rects: FloatArray, color: Int, under: Boolean = false) {
+        if (outlineRects.contentEquals(rects) && color == outlineColor && under == outlineUnder) return
+        outlineUnder = under
         outlineRects = rects
         outlineColor = color
         slots[1].recorded = false
@@ -584,6 +591,8 @@ class PageView(context: Context) : View(context), PageSource.Listener {
     }
 
     internal companion object {
+        /** The height of a line drawn under text, in dp. */
+        internal const val LINE_THICK = 1.4f
         /** Turns that may queue while one runs. */
         private const val MOST_QUEUED = 3
         const val TURN_MS = 180L

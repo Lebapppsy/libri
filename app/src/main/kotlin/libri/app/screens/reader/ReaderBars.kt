@@ -20,7 +20,6 @@ import libri.app.kit.Style
 import libri.app.kit.Tokens
 import libri.app.kit.TopRow
 import libri.app.kit.libri
-import libri.core.reader.BuiltInFont
 import libri.core.reader.StatusFont
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -93,7 +92,7 @@ class ReaderBars(context: Context, private val actions: Actions) {
     private var stripHeight = 0
 
     /** From the pill's top down through Android's navigation, in px. */
-    val footHeight: Int get() = bottom.covers + stripHeight
+    val footHeight: Int get() = stripHeight + bottom.covers
 
     fun insets(topInset: Int, bottomInset: Int, left: Int, right: Int) {
         stripHeight = bottomInset
@@ -138,18 +137,7 @@ class ReaderBars(context: Context, private val actions: Actions) {
     fun forPictures() {
         textTool.icon = Icon.Navigation
         textTool.contentDescription = Strings.Paged.VIEW
-        layTools()
     }
-
-    /** With E-ink on there is no Light key: an e-ink reader has its own front light and cannot show warmth. */
-    fun still(on: Boolean) {
-        if (on == stillShown) return
-        stillShown = on
-        layTools()
-    }
-    private var stillShown = false
-
-    private fun layTools() = bottom.tools(listOfNotNull(contentsTool, textTool, dayNightTool, lightTool.takeIf { !stillShown }), well)
 
     /** The key's name says where a tap goes. */
     fun night(isNight: Boolean) { dayNightTool.contentDescription = if (isNight) Strings.Reader.DAY else Strings.Reader.NIGHT }
@@ -255,7 +243,7 @@ class StatusLine(context: Context) : View(context) {
     fun font(font: String, size: Double, weight: Double, face: Typeface?) {
         // A loaded font comes as `face`; till then, and for Libri's own, the interface's.
         val base = face ?: when (font) {
-            StatusFont.SYSTEM, BuiltInFont.PHONE -> Typeface.DEFAULT
+            StatusFont.SYSTEM -> Typeface.DEFAULT
             StatusFont.LITERATA -> context.libri.type.serif()
             else -> context.libri.type.ui()
         }
@@ -357,9 +345,9 @@ class StatusLine(context: Context) : View(context) {
         private const val CAPS = 0.7f
         /** Room over and under the capitals, in dp: enough for descenders. */
         private const val PAD = 4f
-        /** The progress bar's thickness and the room under it, in dp. */
+        /** The progress bar's thickness and the room under it, in dp: clear of the screen's round corners. */
         private const val BAR = 2f
-        private const val UNDER_BAR = 2f
+        private const val UNDER_BAR = 6f
         private const val BAR_ROOM = BAR + UNDER_BAR
 
         /** The line's height in px for words `textSize` px high: the capitals with [PAD] over and under, and the bar's room. */

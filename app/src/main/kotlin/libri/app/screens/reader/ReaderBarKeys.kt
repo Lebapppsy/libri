@@ -35,7 +35,6 @@ internal class ReaderBarKeys(private val screen: ReaderScreen) : ReaderBars.Acti
     override fun more(anchor: View) {
         BookMenu.show(screen.host, anchor, screen.book.id, flush = { screen.leave() }, passedOver = { screen.reader?.passedOver ?: 0 }) { menu ->
             menu.item(Strings.Reader.SEARCH_IN_BOOK, Icon.Search) { screen.host.sheets.show(SearchSheet(screen)) }
-            menu.item(Strings.Reader.GO_TO_PAGE, Icon.Turning) { pageNumber() }
             // A reflowed PDF: its own pages, opened at the one these words are on.
             (screen.text as? ReflowBook)?.let { b ->
                 menu.item(Strings.Reader.PDF_PAGES, Icon.Image) { screen.toPdfPages() }

@@ -12,8 +12,7 @@ import libri.core.reader.HIGHLIGHT_CSS
 import libri.core.reader.PageDirection
 import libri.core.reader.TurnAnimation
 import libri.core.reader.isNightHalf
-import libri.core.reader.nightLightLevel
-import libri.core.reader.nightLightOf
+import libri.core.reader.nightLightOnPage
 import libri.core.reader.themeOf
 
 /** The reading theme's colors on the page, its status lines and everything over it; the bars take the app's palette. */
@@ -46,20 +45,20 @@ internal fun ReaderScreen.paint() {
     status.visibility = if (statusShown()) View.VISIBLE else View.GONE
     statusAbove.visibility = if (statusAboveShown()) View.VISIBLE else View.GONE
     bars.night(isNightHalf(s))
-    bars.nightLight(nightLightLevel(nightLightOf(s.nightLights, app.palette.dark)) > 0)
+    // Of the page just put on: the app's palette is still the page's before it until pageColors, below.
+    bars.nightLight(nightLightOnPage(s))
     // Everything over the page (bars, drawer, menus, cards, sheets) takes the page's colors while the book is in front.
     pageColors = pagePalette(now.dark, bg, fg)
     if (host.screens.all().lastOrNull() === this) host.pageColors(pageColors)
     bars.repaint()
     // A still (e-ink) screen gets no turn animation, whatever is chosen.
     page.turnStyle = if (s.stillScreen) TurnAnimation.NONE else s.turnAnimation
-    // Page direction: right to left turns forward with a swipe to the right, slides and curls from the left, and swaps the sides' taps.
+    // Reading direction: right to left turns forward with a swipe to the right, slides and curls from the left, and swaps the sides' taps.
     val rtl = s.pageDirection == PageDirection.RTL
     page.rightToLeft = rtl
     page.gestures?.rightToLeft = rtl
-    bars.still(s.stillScreen)
-    // No brightness slide along the edges on a still screen, for the Light key's reason: an e-reader has its own light,
-    // and a thumb resting on a small reader's edge would set it off.
+    // No brightness slide along the edges on a still screen: a thumb resting on a small reader's edge would set it off.
+    // Brightness is on the light key there.
     page.gestures?.edgeSlide = !s.stillScreen
     // Scrolled text pans with a vertical drag; no sideways swipe turns a page.
     page.gestures?.swipe = s.swipeToTurn && !s.scrollText
@@ -100,6 +99,7 @@ private fun mix(a: Int, b: Int, share: Double): Int {
  * follow the paper, or the app's palette while the bars are up.
  */
 internal fun ReaderScreen.phoneBars() {
+    if (!onTop) return
     val s = app.settings
     val pageDark = themeOf(s).dark
     val onFrames = if (bars.shown) !app.palette.dark else !pageDark

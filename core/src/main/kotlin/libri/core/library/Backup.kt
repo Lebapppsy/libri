@@ -333,6 +333,8 @@ class LibraryBackup(
         try {
             write(pace)
         } catch (error: Exception) {
+            // What changed is in no copy yet: the next flush tries again.
+            lock.withLock { dirty = true }
             System.err.println("The library backup could not be written: $error")
             failed?.invoke(error)
         } finally {
@@ -428,12 +430,15 @@ class LibraryBackup(
         lastShelfSize = shelf
     }
 
-    /** Saves the covers not saved yet and deletes the copies of those gone; returns them all (key -> type). */
+    /** Another picture since its copy was made: the reader chose one, or it was read again from the book. */
+    private fun coverChanged(key: String): Boolean = coverFile(files, key).lastModified() > appFile(files, coverBackupPath(key)).lastModified()
+
+    /** Saves the covers not saved yet, or changed since, and deletes the copies of those gone; returns them all (key -> type). */
     private fun saveCovers(saved: LinkedHashMap<String, String>, pace: Pace): LinkedHashMap<String, String> {
         val covers = LinkedHashMap<String, String>()
         for (key in coverKeys(files)) {
             val savedType = saved[key]
-            if (savedType != null) {
+            if (savedType != null && !coverChanged(key)) {
                 covers[key] = savedType
                 continue
             }
@@ -541,7 +546,7 @@ fun exportLibraryTo(storage: Storage, files: Files, out: OutputStream, now: () -
 }
 
 /** A {"$blob": base64} picture, or null. */
-private fun taggedPicture(value: Any?): ByteArray? {
+private fun tagged(value: Any?): ByteArray? {
     val blob = (value as? Map<*, *>)?.get("\$blob") as? String ?: return null
     return try { Base64.getDecoder().decode(blob) } catch (_: IllegalArgumentException) { null }
 }
@@ -567,7 +572,7 @@ fun importLibrary(storage: Storage, files: Files, bytes: ByteArray, seen: Seen? 
         val records = entriesOf(entries)
         if (store == COVERS) {
             val written = ArrayList<String>()
-            for ((key, value) in records) taggedPicture(value)?.let { writeWhole(coverFile(files, key), it); written += key }
+            for ((key, value) in records) tagged(value)?.let { writeWhole(coverFile(files, key), it); written += key }
             seen?.invoke(store, written)
         } else {
             val taken = records.filter { !installLocal(store, it.first) }

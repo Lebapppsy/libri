@@ -542,12 +542,18 @@ class LayoutTest {
         assertEquals(2, session.book.chapterCount)
         assertEquals(1, session.book.chapterOf("OEBPS/text/c1.xhtml"))
         try {
-            Books.session(Books.epub(listOf("<p>a</p>"), extra = mapOf("META-INF/rights.xml" to "<rights/>".toByteArray())))
+            Books.session(Books.epub(listOf("<p>a</p>"), extra = mapOf("META-INF/rights.xml" to "<rights/>".toByteArray(),
+                "META-INF/encryption.xml" to "<e><EncryptionMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#aes128-cbc\"/></e>".toByteArray())))
             fail("opened a protected book")
         } catch (e: BookError) {
             assertEquals(BookError.Kind.Protected, e.kind)
         }
         Books.session(Books.epub(listOf("<p>a</p>"), extra = mapOf("META-INF/encryption.xml" to "<e><EncryptionMethod Algorithm=\"http://www.idpf.org/2008/embedding\"/></e>".toByteArray())))
+    }
+
+    /** What a key was once needed for and no longer is: nothing in it is locked. */
+    @Test fun aLeftoverRightsFileLocksNothing() {
+        assertEquals(1, Books.session(Books.epub(listOf("<p>a</p>"), extra = mapOf("META-INF/rights.xml" to "<rights/>".toByteArray()))).book.chapterCount)
     }
 
     // ---- keeps in the pager ----
