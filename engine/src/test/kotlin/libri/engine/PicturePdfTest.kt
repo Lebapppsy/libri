@@ -93,6 +93,23 @@ class PicturePdfTest {
         assertEquals(360f, page.boxes[3], 8f)
     }
 
+    @Test fun aShapeReadAsALetterDoesNotCutItsDrawingInTwo() {
+        // A box with an upright bar through it, read as a "T"; and a drop cap, a letter with nothing going on past it.
+        val words = lines(100f, 400f, 60f, 5) + lines(100f, 400f, 460f, 5)
+        val shape = TextLine(200f, 240f, 280f, 340f, 320f, 90f, "T", null)
+        val cap = TextLine(40f, 460f, 80f, 500f, 498f, 42f, "O", null)
+        val gray = page(480, 640) { x, y ->
+            val box = x in 140..340 && y in 220..360 && (x < 146 || x > 334 || y < 226 || y > 354 || y in 285..291)
+            val bar = x in 236..244 && y in 226..354
+            val letter = x in 44..76 && y in 464..496 && (x < 50 || x > 70 || y < 470 || y > 490)
+            if (box || bar || letter || inked(words, x, y)) 30 else 240
+        }
+        val page = ScanPages.page(ScanPage(480f, 640f, words + shape + cap, gray))
+        assertEquals("one drawing, and the drop cap no picture", 1, page.boxCount)
+        assertEquals(140f, page.boxes[0], 8f)
+        assertEquals(340f, page.boxes[2], 8f)
+    }
+
     @Test fun lightWordsOnADarkScreenAreReadAndItsStatusBarLeftOut() {
         val w = 480
         val h = 1000

@@ -181,16 +181,20 @@ object ScanPages {
         }
         val marked = BooleanArray(gw * gh) { all[it] > 0 && ink[it] >= maxOf(1f, all[it] * INK_SHARE) }
         // What the recognizer read is text: its lines' cells, with a little round them for tails and accents.
-        for (l in lines) {
+        fun unmark(l: TextLine) {
             val pad = l.size * 0.3f
             val x0 = ((l.left - 3f) / cell).toInt().coerceIn(0, gw - 1); val x1 = ((l.right + 3f) / cell).toInt().coerceIn(0, gw - 1)
             val y0 = ((l.top - pad) / cell).toInt().coerceIn(0, gh - 1); val y1 = ((l.bottom + pad) / cell).toInt().coerceIn(0, gh - 1)
             for (y in y0..y1) for (x in x0..x1) marked[y * gw + x] = false
         }
+        for (l in lines) if (l.text.length > SHORT) unmark(l)
+        val queue = IntArray(gw * gh)
+        // A shape in a drawing may be read as a letter (a triangle as an A). It is the drawing's when its strokes go on past
+        // it: taken for text, it cut the drawing in two.
+        for (l in lines) if (l.text.length <= SHORT && !goesOn(l, marked, gw, gh, cell, queue)) unmark(l)
         // Marked cells that touch are one thing.
         val out = ArrayList<Float>()
         val seen = BooleanArray(gw * gh)
-        val queue = IntArray(gw * gh)
         for (start in marked.indices) {
             if (!marked[start] || seen[start]) continue
             var head = 0
@@ -235,6 +239,30 @@ object ScanPages {
             }
         }
         return out.toFloatArray()
+    }
+
+    /** Whether the ink in line `l`'s box goes on well past the box, the other lines' ink being out of `marked`. */
+    private fun goesOn(l: TextLine, marked: BooleanArray, gw: Int, gh: Int, cell: Float, queue: IntArray): Boolean {
+        val past = maxOf(cell * 2, l.size * 0.35f)
+        val seen = BooleanArray(gw * gh)
+        var tail = 0
+        for (y in (l.top / cell).toInt().coerceIn(0, gh - 1)..(l.bottom / cell).toInt().coerceIn(0, gh - 1))
+            for (x in (l.left / cell).toInt().coerceIn(0, gw - 1)..(l.right / cell).toInt().coerceIn(0, gw - 1)) {
+                val c = y * gw + x
+                if (marked[c]) { seen[c] = true; queue[tail++] = c }
+            }
+        var head = 0
+        while (head < tail) {
+            val c = queue[head++]
+            val cx = c % gw
+            val cy = c / gw
+            if (cx * cell < l.left - past || (cx + 1) * cell > l.right + past || cy * cell < l.top - past || (cy + 1) * cell > l.bottom + past) return true
+            for (y in maxOf(0, cy - 1)..minOf(gh - 1, cy + 1)) for (x in maxOf(0, cx - 1)..minOf(gw - 1, cx + 1)) {
+                val k = y * gw + x
+                if (marked[k] && !seen[k]) { seen[k] = true; queue[tail++] = k }
+            }
+        }
+        return false
     }
 
     /** The gray below which a pixel is ink: between the two humps of the page's grays (Otsu's way), within what paper and print allow. */
@@ -320,6 +348,8 @@ object ScanPages {
     private const val WORD_GAP = 1.5f
     /** A cell is marked when this share of its pixels is ink: a line drawing's strokes count, paper's grain does not. */
     private const val INK_SHARE = 0.04f
+    /** A line of this many letters or fewer may be a drawing's shape read as a letter. */
+    private const val SHORT = 2
     /** What is left unread must be this wide and tall, in points, to be kept as a picture. */
     private const val MIN_WIDE = 22f
     private const val MIN_TALL = 14f
