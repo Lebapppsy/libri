@@ -65,9 +65,13 @@ data class StatusContext(
     val zone: TimeZone = TimeZone.getDefault(),
 )
 
-/** The share shown: all on the last page, where the place's fraction (the page's start) would say 99.7%. */
-fun shownFraction(fraction: Double, bookPage: Int?, bookPages: Int?): Double =
-    if (bookPage != null && bookPages != null && bookPages > 0 && bookPage >= bookPages) 1.0 else fraction
+/**
+ * The share shown: all on the last page, where the place's fraction (the page's start) would say 99.7%. `ends`: whether the
+ * screen is that page's last (several screens share a number in a reflowed PDF: one of a single page is not read whole at
+ * its first).
+ */
+fun shownFraction(fraction: Double, bookPage: Int?, bookPages: Int?, ends: Boolean = true): Double =
+    if (ends && bookPage != null && bookPages != null && bookPages > 0 && bookPage >= bookPages) 1.0 else fraction
 
 /** The page (from 1) a share of a PDF or comic is on, pages weighed evenly: the slider's preview and where it lands. */
 fun pageOfShare(share: Double, pages: Int): Int {

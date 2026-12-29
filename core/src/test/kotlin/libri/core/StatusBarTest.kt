@@ -51,6 +51,9 @@ class StatusBarTest {
         // Any other page: the place's own share.
         assertEquals(0.9973, shownFraction(0.9973, 411, 412), 0.0)
         assertEquals(0.5, shownFraction(0.5, null, null), 0.0)
+        // A one-page PDF reflowed over three screens: read whole at the third alone.
+        assertEquals(0.0, shownFraction(0.0, 1, 1, ends = false), 0.0)
+        assertEquals(1.0, shownFraction(0.67, 1, 1, ends = true), 0.0)
         assertEquals(0.5, shownFraction(0.5, 1, 0), 0.0)
     }
 

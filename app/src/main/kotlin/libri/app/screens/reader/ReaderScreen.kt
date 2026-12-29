@@ -312,7 +312,7 @@ class ReaderScreen(
      * as the bar shows it (the last page saves as the whole book read, not 0.993).
      */
     private fun positionAt(cfi: String, page: Page, chapter: String): ReadingPosition =
-        ReadingPosition(cfi, shownFraction(page.fraction, page.number.takeIf { it >= 0 }?.plus(1), page.of.takeIf { it > 0 }), chapter, System.currentTimeMillis())
+        ReadingPosition(cfi, shownFraction(page.fraction, page.number.takeIf { it >= 0 }?.plus(1), page.of.takeIf { it > 0 }, endsChapter(page)), chapter, System.currentTimeMillis())
 
     /**
      * A reflowed PDF is told where the reader is: its scanned pages near there are recognized ahead, a few at a time
@@ -478,11 +478,14 @@ class ReaderScreen(
     /** How many pages on from the shown page the numbers count (scrolled to a chapter's end: its last page). */
     internal var numbersToEnd = 0
 
+    /** Whether the screen `on` screens past `page` is its chapter's last; false while the chapter's screens are not counted. */
+    internal fun endsChapter(page: Page, on: Int = 0): Boolean = page.chapterPages > 0 && page.index + on + 1 >= page.chapterPages
+
     /** The page numbers in the bars and status line: the shown page's, or the chapter's last when its end is in view. */
     private fun showNumbers(page: Page) {
         numbersToEnd = this.page.scrolledToEnd()
         val number = if (page.number >= 0) page.number + numbersToEnd else -1
-        bars.page(if (pageNumbers) number else -1, page.of, shownFraction(page.fraction, number.takeIf { it >= 0 }?.plus(1), page.of.takeIf { it > 0 }))
+        bars.page(if (pageNumbers) number else -1, page.of, shownFraction(page.fraction, number.takeIf { it >= 0 }?.plus(1), page.of.takeIf { it > 0 }, endsChapter(page, numbersToEnd)))
         statusLines.refreshStatus()
     }
 

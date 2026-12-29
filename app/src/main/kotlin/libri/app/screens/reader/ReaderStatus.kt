@@ -52,7 +52,7 @@ internal class ReaderStatus(private val screen: ReaderScreen) {
             chapter = p?.let { screen.titleOf(it) } ?: "",
             page = if (p != null && chapterPages != null) index + 1 else null,
             pages = chapterPages,
-            fraction = p?.let { shownFraction(it.fraction, number?.plus(1), it.of.takeIf { n -> n > 0 }) } ?: 0.0,
+            fraction = p?.let { shownFraction(it.fraction, number?.plus(1), it.of.takeIf { n -> n > 0 }, screen.endsChapter(it, screen.numbersToEnd)) } ?: 0.0,
             msChapter = if (p != null && chapterPages != null) screen.pace.pagesTime(chapterPages - index - 1) else null,
             msBook = p?.let { screen.pace.bookTime(it.fraction) },
             now = System.currentTimeMillis(),
