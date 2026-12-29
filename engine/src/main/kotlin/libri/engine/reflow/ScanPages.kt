@@ -11,8 +11,9 @@ class GrayPage(@JvmField val width: Int, @JvmField val height: Int, @JvmField va
 /**
  * A page read from its picture by the platform's text recognizer: its size in points, its lines (their boxes in points,
  * [TextLine.styles] null, or all [TextLine.UNKNOWN] for a line the recognizer was unsure of), and the page in gray.
+ * [photo]: a photo or a screenshot, not a scanner's page ([PhotoPages]).
  */
-class ScanPage(@JvmField val width: Float, @JvmField val height: Float, @JvmField val lines: List<TextLine>, @JvmField val gray: GrayPage?)
+class ScanPage(@JvmField val width: Float, @JvmField val height: Float, @JvmField val lines: List<TextLine>, @JvmField val gray: GrayPage?, @JvmField val photo: Boolean = false)
 
 /** One word of a recognized line: its box in points, and whether the recognizer was sure of it. */
 class ScanWord(@JvmField val left: Float, @JvmField val top: Float, @JvmField val right: Float, @JvmField val bottom: Float, @JvmField val text: String, @JvmField val sure: Boolean = true)
@@ -58,8 +59,13 @@ object ScanPages {
     }
 
     fun page(scan: ScanPage): PageText {
-        val lines = sized(scan.lines)
-        val boxes = scan.gray?.let { figures(scan.width, scan.height, lines, it) } ?: FloatArray(0)
+        // A photo of something else than words, or nothing read in it: the picture itself, whole.
+        if (scan.photo && scan.lines.sumOf { it.text.length } < FEW_LETTERS)
+            return PageText(scan.width, scan.height, emptyList(), floatArrayOf(0f, 0f, scan.width, scan.height), byteArrayOf(PageText.IMAGE.toByte()), scan = true)
+        // A screenshot's status bar is the phone's, not the page's.
+        val from = if (scan.photo) PhotoPages.underStatusBar(scan.width, scan.lines) else 0f
+        val lines = sized(if (from > 0f) scan.lines.filter { it.centerY > from } else scan.lines)
+        val boxes = scan.gray?.let { figures(scan.width, scan.height, lines, it, scan.photo, from) } ?: FloatArray(0)
         return PageText(scan.width, scan.height, lines, boxes, ByteArray(boxes.size / 4) { kindOf(boxes, it) }, scan = true)
     }
 
@@ -152,8 +158,10 @@ object ScanPages {
     }
 
     /** Boxes (left, top, right, bottom in points) round the ink no line of text accounts for. */
-    private fun figures(width: Float, height: Float, lines: List<TextLine>, g: GrayPage): FloatArray {
+    private fun figures(width: Float, height: Float, lines: List<TextLine>, g: GrayPage, photo: Boolean = false, from: Float = 0f): FloatArray {
         if (g.width < 32 || g.height < 32 || g.pixels.size < g.width * g.height) return FloatArray(0)
+        // A photo's paper is not lit alike all over, and a screenshot's may be dark: ink is told from the paper round it.
+        val look = if (photo) PhotoPages.look(width, height, lines, g) else null
         val dark = threshold(g)
         val cell = 4f
         val gw = Math.ceil((width / cell).toDouble()).toInt() + 1
@@ -168,7 +176,7 @@ object ScanPages {
             for (x in 0 until g.width) {
                 val c = cy * gw + ((x * sx) / cell).toInt().coerceIn(0, gw - 1)
                 all[c]++
-                if ((g.pixels[row + x].toInt() and 0xFF) < dark) ink[c]++
+                if (if (look != null) look.ink[row + x] else (g.pixels[row + x].toInt() and 0xFF) < dark) ink[c]++
             }
         }
         val marked = BooleanArray(gw * gh) { all[it] > 0 && ink[it] >= maxOf(1f, all[it] * INK_SHARE) }
@@ -191,11 +199,13 @@ object ScanPages {
             seen[start] = true
             var x0 = gw; var y0 = gh; var x1 = -1; var y1 = -1
             var cells = 0
+            var solid = 0f
             while (head < tail) {
                 val c = queue[head++]
                 val cx = c % gw
                 val cy = c / gw
                 cells++
+                solid += ink[c].toFloat() / all[c]
                 if (cx < x0) x0 = cx
                 if (cx > x1) x1 = cx
                 if (cy < y0) y0 = cy
@@ -213,6 +223,7 @@ object ScanPages {
             // The dark edge a scanner leaves along a side of the page is not on the page.
             val atEdge = (x0 <= 1 || x1 >= gw - 3) && w < width * 0.06f || (y0 <= 1 || y1 >= gh - 3) && h < height * 0.04f
             if (atEdge) continue
+            if (look != null && ((y1 + 1) * cell <= from + cell || PhotoPages.isSurround(x0 * cell, y0 * cell, (x1 + 1) * cell, (y1 + 1) * cell, solid / cells, look.desk, width, height, lines))) continue
             val long = maxOf(w, h)
             val thin = minOf(w, h)
             when {
@@ -312,4 +323,6 @@ object ScanPages {
     /** What is left unread must be this wide and tall, in points, to be kept as a picture. */
     private const val MIN_WIDE = 22f
     private const val MIN_TALL = 14f
+    /** Under this many letters a photo is no page of text (a sign, a label, specks taken for letters). */
+    private const val FEW_LETTERS = 12
 }

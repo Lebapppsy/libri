@@ -18,6 +18,7 @@ import libri.app.platform.AndroidSystem
 import libri.app.platform.AndroidText
 import libri.app.platform.Device
 import libri.app.platform.Hyphens
+import libri.app.platform.PictureBooks
 import libri.app.platform.Pictures
 import libri.app.shared.Backups
 import libri.app.shared.BookReading
@@ -61,6 +62,9 @@ class App : Application() {
     lateinit var crash: CrashLog private set
 
     lateinit var pictures: Pictures private set
+
+    /** Photos and screenshots made into books. */
+    val pictureBooks by lazy { PictureBooks(this) }
 
     /**
      * The books, used on the database thread. The audiobooks' records are the core's still (the statistics and the backup

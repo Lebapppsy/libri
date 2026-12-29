@@ -11,6 +11,7 @@ import libri.app.shared.KeptBooks
 import libri.app.shell.Token
 import libri.app.shell.said
 import libri.core.library.FolderFile
+import libri.core.library.ImportFailure
 import libri.core.library.ImportReport
 import libri.core.library.NestedFolder
 import libri.core.library.ProgressCallback
@@ -115,10 +116,49 @@ class ShelfPage(context: Context, screen: LibraryScreen) : Shelf<BookRecord, Boo
     private fun pickFiles(then: (() -> Unit)?) {
         app.platform.files.pickFiles(true, listOf("*/*")) { refs ->
             if (refs.isEmpty()) return@pickFiles
-            app.threads.importing({ runCatching { app.library.add(refs, null, progress()) } }) { result ->
+            app.threads.importing({ runCatching { addAll(refs) } }) { result ->
                 result.onSuccess { report -> after(report) }
                     .onFailure { host().toast(said(it, Strings.Errors.NOT_ADDED)) }
                 then?.invoke()
+            }
+        }
+    }
+
+    /** Files added, the pictures among them as the PDFs made of them. A picture that cannot be opened is one that failed. */
+    private fun addAll(refs: List<FileRef>): ImportReport {
+        val failed = ArrayList<ImportFailure>()
+        val books = refs.mapNotNull { ref ->
+            try {
+                app.pictureBooks.toShelf(ref)
+            } catch (e: IllegalStateException) {
+                failed += ImportFailure(ref.name, said(e, Strings.Errors.NOT_ADDED))
+                null
+            }
+        }
+        // A picture is not read from where it is again: its lasting permission (Android keeps only so many) is given back.
+        for (ref in refs) if (app.pictureBooks.isPicture(ref)) app.platform.files.forget(ref.uri)
+        val report = app.library.add(books, null, progress())
+        return if (failed.isEmpty()) report else ImportReport(report.added, report.skipped, report.failed + failed, report.copies)
+    }
+
+    /** A photo or a screenshot of text picked, put on the shelf, and opened with its text reflowed. */
+    fun addPicture() {
+        app.platform.files.pickFiles(false, listOf("image/*")) { refs ->
+            val ref = refs.firstOrNull() ?: return@pickFiles
+            app.threads.importing({
+                runCatching {
+                    val made = app.pictureBooks.toShelf(ref)
+                    app.platform.files.forget(ref.uri)
+                    val report = app.library.add(listOf(made), null)
+                    app.library.book(made.id) ?: error(report.failed.firstOrNull()?.reason ?: Strings.Errors.NOT_ADDED)
+                }
+            }) { result ->
+                result.onSuccess { book ->
+                    reload()
+                    // Unless the reader has gone on to something else meanwhile.
+                    val top = host().screens.top
+                    if (top is LibraryScreen) top.open(book)
+                }.onFailure { host().toast(said(it, Strings.Errors.PICTURE_NOT_OPENED)) }
             }
         }
     }
@@ -184,11 +224,11 @@ class ShelfPage(context: Context, screen: LibraryScreen) : Shelf<BookRecord, Boo
         }
     }
 
-    /** A book sent from another app. */
-    fun addUri(uri: String) {
+    /** A book sent from another app, put on the shelf while it is read. */
+    fun addSent(file: FileRef) {
         app.threads.importing({
             runCatching {
-                val ref = (app.platform.files as AndroidFiles).fromIntent(uri) ?: error(Strings.Errors.NOT_ADDED)
+                val ref = app.pictureBooks.visitToShelf(file) ?: (app.platform.files as AndroidFiles).fromIntent(file.uri) ?: error(Strings.Errors.NOT_ADDED)
                 app.library.add(listOf(ref), null, progress())
             }
         }) { result ->

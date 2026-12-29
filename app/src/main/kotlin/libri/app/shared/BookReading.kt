@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import libri.app.platform.AndroidFiles
 import libri.core.platform.FileRef
 import libri.core.platform.Files
 import libri.engine.book.TextBooks
@@ -107,6 +108,7 @@ class BookReading(private val context: Context, private val files: Files) {
 
     private fun open(uri: String): ParcelFileDescriptor? = try {
         if (uri.startsWith("/") || uri.startsWith("file:")) ParcelFileDescriptor.open(File(Uri.parse(uri).path ?: uri), ParcelFileDescriptor.MODE_READ_ONLY)
+        else if (uri.startsWith(AndroidFiles.APP)) ParcelFileDescriptor.open(File(context.filesDir, uri.removePrefix(AndroidFiles.APP)), ParcelFileDescriptor.MODE_READ_ONLY)
         else context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
     } catch (_: Exception) {
         null

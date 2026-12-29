@@ -32,7 +32,11 @@ import kotlin.math.roundToInt
  * thread (recognizing waits for its answer). The renderer is behind [PdfDoc]'s lock; recognizing is one page at a time.
  * Closing never waits for a page being recognized: that page's reader lets the recognizer go when it is done.
  */
-class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
+class PdfReflow(
+    private val doc: PdfDoc,
+    /** The PDF is one made of a photo or a screenshot (PictureBooks): its pages are read as such. */
+    val photo: Boolean = false,
+) : ReflowPlatform, PictureDrawer {
     private var recognizer: TextRecognizer? = null
     @Volatile private var closed = false
     private val working = AtomicBoolean(false)
@@ -172,7 +176,7 @@ class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
             val gw = GRAY_WIDTH
             val gh = (gw * size[1] / size[0]).roundToInt().coerceAtLeast(1)
             small = Bitmap.createScaledBitmap(bitmap, gw, gh, true)
-            ScanPage(size[0], size[1], lines, grayOf(small))
+            ScanPage(size[0], size[1], lines, grayOf(small), photo)
         } catch (e: Exception) {
             // No recognizer on this phone, the wait ran out, or the book closed: the page is shown as its picture.
             if (!closed) CrashLog.step("a scanned page not read")
@@ -204,28 +208,28 @@ class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
         recognizer = null
     }
 
-    /** A bitmap's pixels as gray, one byte each: what the engine looks for ink in. */
-    private fun grayOf(bitmap: Bitmap): GrayPage {
-        val w = bitmap.width
-        val h = bitmap.height
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        val gray = ByteArray(w * h)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            gray[i] = ((((p shr 16) and 0xFF) * 77 + ((p shr 8) and 0xFF) * 150 + (p and 0xFF) * 29) shr 8).toByte()
+    companion object {
+        /** A bitmap's pixels as gray, one byte each: what the engine looks for ink in. */
+        fun grayOf(bitmap: Bitmap): GrayPage {
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val gray = ByteArray(w * h)
+            for (i in pixels.indices) {
+                val p = pixels[i]
+                gray[i] = ((((p shr 16) and 0xFF) * 77 + ((p shr 8) and 0xFF) * 150 + (p and 0xFF) * 29) shr 8).toByte()
+            }
+            return GrayPage(w, h, gray)
         }
-        return GrayPage(w, h, gray)
-    }
 
-    private companion object {
         /** The longest side of a picture made here, and the most pixels it may have (16 MB as a bitmap). */
-        const val MAX_SIDE = 4096
-        const val MAX_PIXELS = 4_000_000f
+        private const val MAX_SIDE = 4096
+        private const val MAX_PIXELS = 4_000_000f
         /** A scanned page is drawn at this many px a point for reading (about 170 dots an inch), its long side within SCAN_SIDE px. */
-        const val SCAN_SCALE = 2.4f
-        const val SCAN_SIDE = 2400f
-        const val SCAN_SECONDS = 30L
-        const val GRAY_WIDTH = 480
+        private const val SCAN_SCALE = 2.4f
+        private const val SCAN_SIDE = 2400f
+        private const val SCAN_SECONDS = 30L
+        private const val GRAY_WIDTH = 480
     }
 }

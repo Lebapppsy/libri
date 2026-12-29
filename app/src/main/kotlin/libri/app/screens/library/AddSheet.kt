@@ -8,13 +8,14 @@ import libri.app.kit.Strings
 import libri.app.kit.WideKey
 import libri.app.shell.Sheet
 
-/** Plus: add books one by one or a folder of them, or look through the folders again for new books and audiobooks. */
+/** Plus: add books one by one, a picture of a page, or a folder of them, or look through the folders again for new books and audiobooks. */
 class AddSheet(private val screen: LibraryScreen) : Sheet() {
     override fun create(context: Context): View = SheetPanel(context, null, host.bottomInset()).apply {
         fun key(words: String, icon: Icon, act: () -> Unit) = WideKey(context, words, icon = icon, chevron = false).apply {
             onTap { host.sheets.close(); act() }
         }
         keys(key(Strings.Library.ADD_BOOKS, Icon.FileAdd) { screen.shelf.addFiles() },
+            key(Strings.Library.ADD_PICTURE, Icon.Image) { screen.shelf.addPicture() },
             key(Strings.Library.ADD_FOLDER, Icon.FolderAdd) { screen.shelf.addFolder() })
         val rescan = key(Strings.Listen.RESCAN, Icon.Refresh) { screen.rescanAll() }
         // The files left out of a list, back unticked: the only way back to them.

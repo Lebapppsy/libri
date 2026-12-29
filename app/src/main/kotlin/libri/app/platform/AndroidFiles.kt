@@ -124,6 +124,8 @@ class AndroidFiles(
     override fun keptGrants(): Int = try { resolver.persistedUriPermissions.size } catch (e: Exception) { 0 }
 
     override fun forget(uri: String) {
+        // A picture's book (PictureBooks) is Libri's own file, in a folder of its own: nothing else has it.
+        if (uri.startsWith(PICTURES)) { appFile(uri.substring(APP.length))?.parentFile?.deleteRecursively(); return }
         if (!uri.startsWith("content:")) return
         val parsed = Uri.parse(uri)
         for (modes in intArrayOf(GRANTS, Intent.FLAG_GRANT_READ_URI_PERMISSION)) {
@@ -481,13 +483,14 @@ class AndroidFiles(
         return if (i >= 0 && !isNull(i)) getLong(i) else null
     }
 
-    private companion object {
-        const val GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    companion object {
+        private const val GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
         /** The address of the app's own files, under files/ (`app://covers/…`). */
         const val APP = "app://"
+        private const val PICTURES = "$APP${PictureBooks.FOLDER}/"
 
-        val COLUMNS = arrayOf(
+        private val COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,

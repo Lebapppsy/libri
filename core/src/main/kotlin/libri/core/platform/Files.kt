@@ -41,7 +41,7 @@ interface Files {
     /** Whether each file can still be read, in order. */
     fun canRead(uris: List<String>): BooleanArray
 
-    /** Lets go of the lasting permission. */
+    /** Lets go of the lasting permission; a file that is the app's own, made for a book now removed, is deleted. */
     fun forget(uri: String)
 
     /** True when the file is gone. */

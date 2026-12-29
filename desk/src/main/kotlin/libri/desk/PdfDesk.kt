@@ -7,10 +7,12 @@ import libri.engine.layout.ChapterLayout
 import libri.engine.layout.LayoutSpec
 import libri.engine.pages.PdfOutline
 import libri.engine.pages.PdfPageText
+import libri.engine.pages.PicturePdf
 import libri.engine.reflow.Block
 import libri.engine.reflow.GrayPage
 import libri.engine.reflow.LayoutDebug
 import libri.engine.reflow.PageLayout
+import libri.engine.reflow.PhotoPages
 import libri.engine.reflow.ReflowBook
 import libri.engine.reflow.ReflowPlatform
 import libri.engine.reflow.ScanPage
@@ -31,6 +33,7 @@ import javax.imageio.ImageIO
  *   pdflayout <file.pdf> [first] [last]         how each page was read: every box found, then its blocks in order
  *   pdfreflow <file.pdf> [chapter]              a chapter of the reflowed book, as the engine is given it
  *   pdfpages  <file.pdf> <folder> [chapter] [most]   the reflowed chapter's pages as PNGs, as the phone would show them
+ *   pdfpicture <picture> <file.pdf>              a photo or a screenshot as the PDF the phone makes of it
  *   pdfbook   <file.pdf>                        the whole book reflowed and laid out: chapters, pages, times
  *
  * The phone's part is stood in for by poppler's pdftoppm (a part of a page as a picture) and tesseract (a scanned
@@ -78,6 +81,7 @@ object PdfDesk {
                     for (b in blocks) println("# ${"PHCcF"[b.kind]}${if (b.kind == Block.CROP) "FTMO"[b.cropKind].toString() + " %.0fem".format(b.ems) + (if (b.number.isNotEmpty()) " " + b.number else "") else if (b.kind == Block.HEADING) b.level.toString() else ""}${if (b.opensFlush) " flush" else ""}${if (b.endsFull) " full" else ""} | ${b.text.take(110)}")
                 }
             }
+            "pdfpicture" -> picture(File(args[1]), File(args[2]))
             "pdfreflow" -> {
                 val book = open(File(args[1]))
                 println("<!-- ${book.pageCount} pages, ${book.chapterCount} chapters of ${book.span}, scanned=${book.scanned} -->")
@@ -150,6 +154,40 @@ object PdfDesk {
         return Regex("Pages:\\s+(\\d+)").find(String(out))?.groupValues?.get(1)?.toInt() ?: 0
     }
 
+    /** The phone's PictureBooks, with the computer's picture decoder: made smaller, straightened, cut when it is long. */
+    private fun picture(from: File, to: File) {
+        val read = ImageIO.read(from)
+        val (w, h) = PicturePdf.decodeSize(read.width, read.height)
+        fun drawn(w: Int, h: Int, type: Int, image: BufferedImage, lean: Double = 0.0) = BufferedImage(w, h, type).also { b ->
+            val g = b.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.color = Color.WHITE
+            g.fillRect(0, 0, w, h)
+            if (lean != 0.0) g.rotate(Math.toRadians(-lean), w / 2.0, h / 2.0)
+            g.drawImage(image, 0, 0, w, h, null)
+            g.dispose()
+        }
+        var image = drawn(w, h, BufferedImage.TYPE_INT_RGB, read)
+        val tall = PicturePdf.tall(w, h)
+        if (!tall) {
+            val sw = minOf(600, w)
+            val small = drawn(sw, maxOf(1, sw * h / w), BufferedImage.TYPE_BYTE_GRAY, image)
+            val lean = PhotoPages.lean(GrayPage(small.width, small.height, (small.raster.dataBuffer as java.awt.image.DataBufferByte).data))
+            println("leans %.1f degrees".format(lean))
+            if (lean != 0f) image = drawn(w, h, BufferedImage.TYPE_INT_RGB, image, lean.toDouble())
+        }
+        val row = IntArray(w)
+        val ends = if (!tall) intArrayOf(h) else PicturePdf.cuts(IntArray(h) { y -> image.getRGB(0, y, w, 1, row, 0, w); PicturePdf.edges(row, 0, w) }, PicturePdf.MOST_ROWS)
+        println("${w}x$h, pages end at ${ends.joinToString()}")
+        var top = 0
+        val leaves = ends.map { end ->
+            val out = java.io.ByteArrayOutputStream()
+            ImageIO.write(image.getSubimage(0, top, w, end - top), "jpg", out)
+            PicturePdf.Leaf(out.toByteArray(), w, end - top).also { top = end }
+        }
+        to.outputStream().use { PicturePdf.write(leaves, it) }
+    }
+
     fun exec(vararg command: String): ByteArray {
         val p = ProcessBuilder(*command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val out = p.inputStream.readBytes()
@@ -201,7 +239,7 @@ class DeskPlatform(private val file: File) : ReflowPlatform {
             g.drawImage(image, 0, 0, gw, gh, null)
             g.dispose()
             val pixels = (small.raster.dataBuffer as java.awt.image.DataBufferByte).data
-            return ScanPage(image.width * k, image.height * k, out, GrayPage(gw, gh, pixels))
+            return ScanPage(image.width * k, image.height * k, out, GrayPage(gw, gh, pixels), libri.engine.pages.PicturePdf.isOne(ChannelSource.of(file)))
         } finally {
             tmp.delete()
         }

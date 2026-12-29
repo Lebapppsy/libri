@@ -90,10 +90,11 @@
                 <data android:pathSuffix=".zip" />
             </intent-filter>
             <!-- "Share" in a file manager: Libri is in the list for a book or a zip of pictures, and opens it as "Open with"
-                 does. A file manager names such a file by its own kind, as a zip, or as nothing in particular. -->
+                 does; and for a photo or a screenshot, whose text it reads and reflows (PictureBooks). A file manager names such a file by its own kind, as a zip, or as nothing in particular. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/vnd.comicbook+zip" />

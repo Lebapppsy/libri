@@ -35,7 +35,7 @@ Listen shelf, the player, pairing and Media3 were taken out, and with them every
 
 ## PDFs that read like books
 
-A PDF opens reflowed: two columns become one, in your type and your size, on your paper. Tables, formulas and figures stay as pictures where they stood; page numbers and running heads are gone. Scanned PDFs too, recognized on the phone a few pages ahead of you, never the whole book at once. Nothing of a PDF is worked on before you get to it. The menu's "Show the PDF's pages" brings the printed pages back. How it works: `docs/REFLOW.md`.
+A PDF opens reflowed: two columns become one, in your type and your size, on your paper. Tables, formulas and figures stay as pictures where they stood; page numbers and running heads are gone. Scanned PDFs too, recognized on the phone a few pages ahead of you, never the whole book at once. Nothing of a PDF is worked on before you get to it. A photo of a page or a screenshot is read the same way: share it to Libri, or add it with "Add a picture of text". The menu's "Show the PDF's pages" brings the printed pages back. How it works: `docs/REFLOW.md`.
 
 ## The ink & paper engine
 

@@ -30,6 +30,7 @@ import libri.engine.io.BookError
 import libri.engine.io.ChannelSource
 import libri.engine.pages.PdfOutline
 import libri.engine.pages.PdfPageText
+import libri.engine.pages.PicturePdf
 import libri.engine.place.Cfi
 import libri.engine.reflow.ReflowBook
 import libri.engine.text.TextLanguage
@@ -173,7 +174,7 @@ private fun ReaderScreen.openPdf() {
                     if (d.locked) throw BookError(BookError.Kind.Locked, "asks for a password")
                     val n = d.pageCount
                     if (n <= 0) throw BookError(BookError.Kind.Damaged, "no pages")
-                    val platform = PdfReflow(d)
+                    val platform = PdfReflow(d, photo = PicturePdf.isOne(s))
                     val outline = runCatching { PdfOutline.read(s) }.getOrDefault(emptyList())
                     // Scanned pages are recognized ahead of the reader on the app's quietest thread, a few at a time ([ReflowBook.near]).
                     val b = ReflowBook(PdfPageText(s), n, platform, BookDetails(book.title, listOf(book.author), book.language, "", null), outline, app.made, book.fileKey, pictureWidth, ahead = { task -> app.threads.scans(task) }, paper = paper)

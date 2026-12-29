@@ -37,12 +37,12 @@ internal class ReaderBarKeys(private val screen: ReaderScreen) : ReaderBars.Acti
             menu.item(Strings.Reader.SEARCH_IN_BOOK, Icon.Search) { screen.host.sheets.show(SearchSheet(screen)) }
             // A reflowed PDF: its own pages, opened at the one these words are on.
             (screen.text as? ReflowBook)?.let { b ->
-                menu.item(Strings.Reader.PDF_PAGES, Icon.Image) { screen.toPdfPages() }
+                menu.item(if (screen.pdfReflow?.photo == true) Strings.Reader.PICTURE_ITSELF else Strings.Reader.PDF_PAGES, Icon.Image) { screen.toPdfPages() }
                 // A paper read for its text: its references, their marks and its publisher's lines left out.
                 menu.item(if (b.paper) Strings.Reader.PAPER_OFF else Strings.Reader.PAPER_ON, Icon.PageText) { screen.togglePaper() }
             }
             if (screen.visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) {
-                (screen.host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(screen.book.file.uri)
+                (screen.host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(screen.book.file)
             }
         }
     }

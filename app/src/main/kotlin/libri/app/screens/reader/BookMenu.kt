@@ -9,6 +9,7 @@ import libri.app.kit.Icon
 import libri.app.kit.Menu
 import libri.app.kit.SheetPanel
 import libri.app.kit.Strings
+import libri.app.platform.AndroidFiles
 import libri.app.screens.settings.SettingsScreen
 import libri.app.screens.stats.FinishedParts
 import libri.app.shell.MainActivity
@@ -77,6 +78,11 @@ internal object BookMenu {
         if (uri.scheme == "file") {
             val path = uri.path ?: return host.toast(Strings.Reader.NOT_SHARED)
             host.app.platform.files.share(listOf(File(path)), mimeOf(book.format))
+            return
+        }
+        // So with a picture's book, one of Libri's own files.
+        if (book.file.uri.startsWith(AndroidFiles.APP)) {
+            host.app.platform.files.share(listOf(File(host.filesDir, book.file.uri.removePrefix(AndroidFiles.APP))), mimeOf(book.format))
             return
         }
         val send = Intent(Intent.ACTION_SEND)

@@ -45,6 +45,7 @@ import libri.core.library.isFinished
 import libri.core.library.sortable
 import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
+import libri.core.platform.FileRef
 import libri.core.platform.FolderRef
 import libri.core.reader.AppSettings
 import libri.core.stats.itemsForKeys
@@ -712,7 +713,7 @@ class LibraryScreen : Screen() {
     /** Report a problem, asked by the line said at the start after Libri ended on its own. */
     fun reportProblem() = host.screens.push(ReportPage())
 
-    fun addFromIntent(uri: String) = shelf.addUri(uri)
+    fun addFromIntent(file: FileRef) = shelf.addSent(file)
 
     /**
      * A book sent from another app, opened without being added to the library. Its place is kept under an id of its own
@@ -724,7 +725,8 @@ class LibraryScreen : Screen() {
         app.threads.importing({
             runCatching {
                 val ref = (app.platform.files as AndroidFiles).fromIntent(uri) ?: error(Strings.Errors.NOT_OPENED_SENT)
-                app.library.visitor(ref)
+                // A picture opens as the PDF made of it, its text reflowed.
+                app.library.visitor(app.pictureBooks.toVisit(ref))
             }
         }) { result ->
             result.onSuccess { book ->

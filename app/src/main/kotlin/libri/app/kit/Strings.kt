@@ -39,6 +39,9 @@ object Strings {
         /** The empty shelf's first key. */
         const val ADD_A_BOOK = "Add a book"
         const val ADD_BOOKS = "Add books"
+        const val ADD_PICTURE = "Add a picture of text"
+        /** What a picture with no name of its own is called on the shelf. */
+        const val PICTURE = "Picture"
         const val ADD_FOLDER = "Add a folder"
         /** The search's page with nothing found. */
         const val NOTHING_FOUND = "No books or audiobooks match your search."
@@ -233,6 +236,7 @@ object Strings {
         /** A PDF's two views, in each one's menu: its text flowing to the screen, or its own pages. */
         const val PDF_REFLOW = "Reflow the text"
         const val PDF_PAGES = "Show the PDF's pages"
+        const val PICTURE_ITSELF = "Show the picture"
         /** A reflowed PDF read as a paper's text: no references, no citation marks, no publisher's lines. */
         const val PAPER_ON = "Turn on paper mode"
         const val PAPER_OFF = "Turn off paper mode"
@@ -1109,6 +1113,7 @@ object Strings {
         /** A folder inside one Libri watches, or holding one. */
         fun nestedFolder(watched: String) = "Libri already looks through $watched, which this folder is part of or holds. Its books are on your shelf from there."
         const val NOT_ADDED = "That could not be added. Try again, or add it from another place."
+        const val PICTURE_NOT_OPENED = "That picture could not be opened."
         const val NOT_OPENED_SENT = "That file could not be opened. Add it to the shelf from where it is instead."
         /** A book whose file Android no longer lets Libri read (BookAccess). */
         const val CANNOT_OPEN_BOOK = "Libri cannot open this book"

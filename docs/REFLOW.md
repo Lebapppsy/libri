@@ -39,6 +39,7 @@ tools/kc.sh desk pdfpages paper.pdf out 0    chapter 0 of the reflowed book, its
 tools/kc.sh desk pdfreflow paper.pdf 0       chapter 0 as the XHTML the engine is given
 tools/kc.sh desk pdflayout paper.pdf 3       page 3's rows and what each was called
 tools/kc.sh desk pdftext paper.pdf 3         page 3's lines with their places
+tools/kc.sh desk pdfpicture photo.jpg out.pdf   a picture as the PDF the phone makes of it
 tools/kc.sh desk pdfbook paper.pdf           the whole book reflowed and laid out: chapters, pages, times
 ```
 
@@ -104,6 +105,24 @@ rationed (`ReflowBook.near`):
 - A recognized page is kept on disk (a few kilobytes), so nothing is recognized twice. A page whose recognizing failed,
   or was cut short by the book closing, is not kept: it is tried again the next time.
 - Search and the list of pictures pass over pages not recognized yet; the search says so under its count.
+
+## Pictures
+
+A photo of a page or a screenshot, sent by another app's Share or picked with Add > "Add a picture of text", opens with
+its text reflowed (`platform/PictureBooks`). It is made into a PDF whose pages are the picture (`pages/PicturePdf`), and
+from there it is a scan like any other: recognized on the phone when it is shown, kept, and "Show the picture" has it as
+it was. One shared is read without being added, as a shared book is ("Add to shelf" in its menu keeps it); one picked is
+put on the shelf. The shelf's PDFs are in the app's own files and go with their book.
+
+Once, as it comes in: it is turned as its camera noted, made no larger than reading uses (3,200 px), and straightened when
+its lines lean, up to twelve degrees (`PhotoPages.lean`). A long screenshot is cut into pages between paragraphs.
+
+As it is read (`PhotoPages`, only for these PDFs): ink is told from the paper round it, so a shadow is no figure; light
+words on a dark screen are words; the desk round the paper and a screenshot's status bar are left out. A picture with no
+text in it is shown whole.
+
+Not done: a page photographed sideways with no note of it from the camera is not turned, a curved page is not flattened,
+and handwriting is not read. Several pictures shared at once are not taken; each is a book of its own.
 
 ## What it does not do
 

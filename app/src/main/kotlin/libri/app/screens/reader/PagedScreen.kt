@@ -498,7 +498,7 @@ class PagedScreen(
                 PdfMode.set(host, book.id, true)
                 if (host.screens.top === this) host.screens.replace(ReaderScreen(book, visiting, startPage = shown))
             }
-            if (visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) { (host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(book.file.uri) }
+            if (visiting) menu.item(Strings.Reader.ADD_TO_SHELF, Icon.Plus) { (host.screens.all().firstOrNull() as? LibraryScreen)?.addFromIntent(book.file) }
         }
     }
 
