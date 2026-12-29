@@ -50,6 +50,12 @@ abstract class Screen {
     /** The app left the foreground: the last moment to save the reading position. */
     open fun onPause() {}
 
+    /** The app is off the display (Home, another app over it, the display off): stop what only a seen screen needs. */
+    open fun onAway() {}
+
+    /** The app is on the display, after [onAway] or for the first time. */
+    open fun onReturn() {}
+
     /** The window's safe area changed (status bar, cutout, navigation strip, a keyboard). In px. */
     open fun onInsets(top: Int, bottom: Int, left: Int, right: Int) {}
 

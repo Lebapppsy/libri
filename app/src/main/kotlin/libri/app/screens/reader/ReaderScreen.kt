@@ -321,7 +321,7 @@ class ReaderScreen(
     private fun readAhead(page: Page) {
         val b = text as? ReflowBook ?: return
         if (page.number < 0) return
-        if (savingPower()) b.rest() else b.near(page.number)
+        if (away || savingPower()) b.rest() else b.near(page.number)
     }
 
     private var powerAsked = 0L
@@ -553,7 +553,7 @@ class ReaderScreen(
     private fun ticking() {
         if (!::root.isInitialized) return
         root.removeCallbacks(minute)
-        if (Tokens.still) return
+        if (Tokens.still || away) return
         root.postDelayed(minute, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS + 50)
     }
 
@@ -582,8 +582,27 @@ class ReaderScreen(
         sys.setBars(darkIcons = !app.palette.dark, hideNavigation = false, hideStatus = false)
     }
 
-    override fun onPause() {
+    /** The app is off the display: no clock is kept, no page is recognized ahead and the page index waits. */
+    internal var away = false
+        private set
+
+    override fun onAway() {
+        away = true
+        if (::root.isInitialized) root.removeCallbacks(minute)
         (text as? ReflowBook)?.rest()
+        reader?.rest()
+    }
+
+    override fun onReturn() {
+        if (!away) return
+        away = false
+        reader?.wake()
+        if (host.screens.top !== this) return
+        if (::status.isInitialized) { statusLines.refreshStatus(); ticking() }
+        shownPage?.let { readAhead(it) }
+    }
+
+    override fun onPause() {
         leave()
         // A turn just before may still have its place being worked out on the reading thread, after the flush above: the
         // shown page's place is asked again and saved at once, or a kill now would lose it.

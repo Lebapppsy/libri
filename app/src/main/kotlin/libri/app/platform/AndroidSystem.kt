@@ -33,7 +33,7 @@ class AndroidSystem(private val activity: () -> MainActivity?) : SystemControls 
     /** A book asks for the screen to stay on (the reader's Keep the screen on, on by default). */
     private var wantAwake = false
     private val handler = Handler(Looper.getMainLooper())
-    private val sleep = Runnable { activity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private val sleep = Runnable { stayOn(false) }
 
     /**
      * The screen stays on while a book is read, but not after [AWAKE_MS] untouched, or a phone put down on an open book
@@ -42,15 +42,23 @@ class AndroidSystem(private val activity: () -> MainActivity?) : SystemControls 
     override fun keepScreenOn(on: Boolean) {
         wantAwake = on
         handler.removeCallbacks(sleep)
-        if (on) stillThere() else activity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (on) stillThere() else stayOn(false)
     }
 
     /** A touch or a key (MainActivity.onUserInteraction): the screen stays on another [AWAKE_MS] while a book wants it. */
     fun stillThere() {
         if (!wantAwake) return
-        activity()?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        stayOn(true)
         handler.removeCallbacks(sleep)
         handler.postDelayed(sleep, AWAKE_MS)
+    }
+
+    /** Only when it changes: Android lays the window out again each time its flags are set, and every touch comes here. */
+    private fun stayOn(on: Boolean) {
+        val window = activity()?.window ?: return
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if ((window.attributes.flags and flag != 0) == on) return
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     /** Kept for the next start, read by [savedLaunchColor] before the first frame; written only when it changed. */

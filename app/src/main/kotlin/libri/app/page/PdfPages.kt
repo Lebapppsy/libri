@@ -207,6 +207,8 @@ class PdfPages(
         synchronized(regions) { regions[i]?.let { return it } }
         val r = pictures.region(source.bytes(position, length.toInt())) ?: return null
         synchronized(regions) {
+            // Closed meanwhile: nobody is left to let it go.
+            if (closedNow) { r.close(); return null }
             regions[i] = r
             while (regions.size > 2) regions.remove(regions.keys.first())?.close()
         }

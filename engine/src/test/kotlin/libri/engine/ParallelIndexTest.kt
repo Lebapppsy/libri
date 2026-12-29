@@ -240,6 +240,65 @@ class ParallelIndexTest {
         assertEquals("nothing more is said", calls, seen.indexedCalls)
     }
 
+    @Test fun restingStopsTheIndexAndWakingGoesOnWithWhatIsMissing() {
+        val book = manyChapters(12, 21)
+        val work = ByHand()
+        val seen = Seen()
+        val made = Kept()
+        val text = FakeText()
+        val r = reader(book, made, work, seen, text to text)
+        r.open(spec, null, 0.0)
+        work.runReading()
+        r.rest()
+        work.runReading()
+        val shaped = text.shapedRuns
+        work.runBackground()
+        work.runReading()
+        assertEquals("nothing is laid out while the app is away", shaped, text.shapedRuns)
+        r.respec(bigger)
+        work.runReading()
+        assertTrue("nor for a new size", work.background.isEmpty())
+        r.wake()
+        while (work.reading.isNotEmpty() || work.background.isNotEmpty()) { work.runReading(); work.runBackground() }
+        assertSameIndex(inOrder(book, bigger), made.get("index", "many-" + bigger.key), bigger)
+        r.wake()
+        work.runReading()
+        assertTrue("a second wake begins nothing", work.background.isEmpty())
+        assertNull(seen.error)
+    }
+
+    @Test fun anUnfinishedIndexIsKeptAndFinishedTheNextTime() {
+        val book = manyChapters(30, 13)
+        val made = Kept()
+        // One worker's queue run a few steps only: some chapters are known, not all.
+        val first = object : Work by InlineWork {
+            val later = ArrayDeque<Runnable>()
+            override val spare = 1
+            override fun background(task: Runnable) { later.add(task) }
+        }
+        var r: Reader? = null
+        val seen = Seen()
+        val closing = object : ReaderListener by seen {
+            override fun onIndexed(known: Int, total: Int) { if (known >= 10) r!!.close() }
+        }
+        r = reader(book, made, first, closing, fake(false))
+        r.open(spec, null, 0.0)
+        while (first.later.isNotEmpty()) first.later.removeFirst().run()
+        val kept = PageIndex.read(made.get("index", "many-" + spec.key)!!, 30, spec.key)!!
+        assertTrue("some chapters are kept: ${kept.known}", kept.known in 10..29)
+
+        val again = ByHand()
+        val calls = ArrayList<Int>()
+        val counting = object : ReaderListener by seen {
+            override fun onIndexed(known: Int, total: Int) { calls.add(known) }
+        }
+        reader(book, made, again, counting, fake(false)).open(spec, null, 0.0)
+        while (again.reading.isNotEmpty() || again.background.isNotEmpty()) { again.runReading(); again.runBackground() }
+        assertTrue("only the missing chapters are laid out: $calls", calls.size <= 30 - kept.known && calls.first() > kept.known)
+        assertSameIndex(inOrder(book, spec), made.get("index", "many-" + spec.key), spec)
+        assertNull(seen.error)
+    }
+
     @Test fun aNewSpecDropsTheIndexUnderWayAndMakesItsOwn() {
         val book = manyChapters(10, 9)
         val work = ByHand()

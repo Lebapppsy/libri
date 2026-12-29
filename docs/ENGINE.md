@@ -28,6 +28,8 @@ One chapter at a time. Only the page index (where each page starts) is kept for 
 - Names are interned numbers; selector matching compares integers.
 - Each word is shaped once per font, in em units, for every size.
 - A saved place lays out its page alone; the rest follows in the background, on every core.
+- The page index stops while the app is off the display (`Reader.rest`) and goes on after (`wake`). Unfinished, it is kept
+  with the chapters it has, so none is laid out twice for the same type and page size.
 - The display list is what `Canvas.drawGlyphs` takes. A theme change repaints with no layout.
 
 ## Not read

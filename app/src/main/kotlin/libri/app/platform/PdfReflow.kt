@@ -1,8 +1,10 @@
 package libri.app.platform
 
 import android.graphics.Bitmap
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -132,6 +134,7 @@ class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
         working.set(true)
         var bitmap: Bitmap? = null
         var small: Bitmap? = null
+        var reading: Task<Text>? = null
         return try {
             // Closed between the two lines above: nothing is made that nobody would let go.
             if (closed) return null
@@ -146,7 +149,8 @@ class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
                 if (closed) return null
                 recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { recognizer = it }
             }
-            val text = Tasks.await(client.process(InputImage.fromBitmap(bitmap, 0)), SCAN_SECONDS, TimeUnit.SECONDS)
+            val asked = client.process(InputImage.fromBitmap(bitmap, 0)).also { reading = it }
+            val text = Tasks.await(asked, SCAN_SECONDS, TimeUnit.SECONDS)
             // The book closed while this page was read: what was read is not handed on.
             if (closed) return null
             val kx = size[0] / w
@@ -178,7 +182,8 @@ class PdfReflow(private val doc: PdfDoc) : ReflowPlatform, PictureDrawer {
             null
         } finally {
             if (small != null && small !== bitmap) small.recycle()
-            bitmap?.recycle()
+            // After a wait that ran out the recognizer may still be reading it: then it goes by itself, once let go.
+            if (reading?.isComplete != false) bitmap?.recycle()
             working.set(false)
             // Closed meanwhile: the recognizer was left for this page to let go.
             if (closed) release()

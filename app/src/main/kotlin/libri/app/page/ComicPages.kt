@@ -118,6 +118,8 @@ class ComicPages(
         synchronized(regions) { regions[i]?.let { return it } }
         val made = pictures.region(comic.bytes(i)) ?: return null
         synchronized(regions) {
+            // Closed meanwhile: nobody is left to let it go.
+            if (closedNow) { made.close(); return null }
             regions[i]?.let { made.close(); return it }
             regions[i] = made
             // Only the last two zoomed pages keep their decoders (each holds its picture's bytes).

@@ -211,8 +211,16 @@ class MainActivity : Activity() {
     /** The app came to the front: the shelf looks through the folders (LibraryScreen.entered). */
     override fun onStart() {
         super.onStart()
-        if (::screens.isInitialized) (screens.all().firstOrNull() as? LibraryScreen)?.entered()
+        if (::screens.isInitialized) {
+            (screens.all().firstOrNull() as? LibraryScreen)?.entered()
+            for (s in screens.all()) s.onReturn()
+        }
         holdKeys()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        for (s in screens.all()) s.onAway()
     }
 
     /**

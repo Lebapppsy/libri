@@ -356,10 +356,45 @@ class Reader(
         request.incrementAndGet()
         wanted++
         indexer?.stop()
-        work.reading { indexer?.stop(); indexer = null; layouts.clear(); spare.clear(); live = null; tree = null; scratch.clear() }
+        work.reading { indexer?.stop(); indexer = null; keepIndex(); layouts.clear(); spare.clear(); live = null; tree = null; scratch.clear() }
+    }
+
+    /**
+     * The app left the screen: the page index stops where it is, the chapters it has are kept, and [wake] goes on with the
+     * rest. A layout asked for is still made.
+     */
+    fun rest() {
+        indexer?.stop()
+        reading {
+            resting = true
+            indexer?.stop()
+            indexer = null
+            keepIndex()
+        }
+    }
+
+    /** The app is on the screen again after [rest]. */
+    fun wake() = reading {
+        if (resting) {
+            resting = false
+            if (!indexDone) makeIndex()
+        }
     }
 
     // ---- everything below runs on the reading thread ----
+
+    /** Between [rest] and [wake]: no index is made. */
+    private var resting = false
+
+    /** How many chapters the index kept on the disk has. */
+    private var chaptersKept = 0
+
+    /** Keeps an unfinished index, so its chapters are not laid out again the next time the book is opened. */
+    private fun keepIndex() {
+        val idx = index ?: return
+        if (book.ownPages > 0 || indexDone || idx.known <= chaptersKept) return
+        try { made.put(INDEX, bookKey + "-" + spec!!.key, idx.write()); chaptersKept = idx.known } catch (_: Exception) { /* not kept: those chapters are laid out again */ }
+    }
 
     private fun reading(task: () -> Unit) {
         work.reading { if (!closed) safely(task) }
@@ -590,6 +625,7 @@ class Reader(
         indexSaved = read != null
         index = read ?: PageIndex(book.chapterCount, next.key)
         indexDone = index!!.complete
+        chaptersKept = index!!.known
     }
 
     /** A chapter laid out in full. The last few are kept, so turning back and forth across a chapter end lays nothing out twice. */
@@ -658,6 +694,7 @@ class Reader(
             indexer = null
             indexSaved = false
             indexDone = false
+            chaptersKept = 0
             index = PageIndex(book.chapterCount, spec!!.key)
             index!!.set(chapter, l)
             layouts[chapter] = l
@@ -844,6 +881,7 @@ class Reader(
         if (indexer != null) return
         val missing = (0 until book.chapterCount).filter { idx.pagesIn(it) < 0 }.toIntArray()
         if (missing.isEmpty()) { indexComplete(idx); return }
+        if (resting) return
         pending = missing.size
         val run = PageIndexer(book, spec!!, text, pictureSizes, defaultFamily, hyphenator, work, missing) { chapter, starts -> if (!closed) safely { indexed(idx, chapter, starts) } }
         indexer = run

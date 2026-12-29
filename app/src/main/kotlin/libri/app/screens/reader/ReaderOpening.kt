@@ -275,6 +275,7 @@ private fun ReaderScreen.ready(s: ChannelSource, b: TextBook, own: List<Contents
     // A reflowed PDF's pictures are parts of its pages: drawn at the size shown, with no file between.
     if (b is ReflowBook) tp.drawer = pdfReflow
     reader = r
+    if (away) r.rest()
     app.whenShortOfMemory(trim)
     untilDestroyed { app.notShortOfMemory(trim) }
     pages = tp
