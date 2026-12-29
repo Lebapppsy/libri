@@ -48,7 +48,7 @@ class BookSession(
     private val styleSets = HashMap<String, StyleSet>()
     // A chapter's own <style> sheets, parsed once, by the chapter's path and the sheet's text.
     private val chapterSheets = HashMap<String, StyleSheet>()
-    private val picturePaths = HashMap<Long, String>()
+    private val picturePaths = java.util.concurrent.ConcurrentHashMap<Long, String>()
     /** Where the book's own contents point inside each chapter (null: its start), for a drop cap ([Layouter.contentsAt]). */
     private val contentsAt = HashMap<Int, List<String?>>()
 
@@ -166,6 +166,9 @@ class BookSession(
         val path = picturePath(chapter, node) ?: return null
         return book.resource(path)
     }
+
+    /** The path of a picture whose page has been laid out, or null when it is not known yet. Any thread, at once. */
+    fun knownPicturePath(chapter: Int, node: Int): String? = picturePaths[(chapter.toLong() shl 32) or node.toLong()]
 
     /** The path inside the book of picture `node` of chapter `chapter`, or null. Reading thread only. */
     fun picturePath(chapter: Int, node: Int): String? {

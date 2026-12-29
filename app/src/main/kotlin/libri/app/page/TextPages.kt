@@ -229,7 +229,7 @@ class TextPages(private val reader: Reader, private val pen: AndroidPen, private
             val h = ((list.pictureRect[i * 4 + 3] - list.pictureRect[i * 4 + 1]) * scale).toInt().coerceAtLeast(1)
             val chapter = page.chapter
             val d = drawer
-            if (d != null) pictures.wantDrawn(chapter, node, w, h, { reader.session.picturePath(chapter, node) }, d) { redrawWith(chapter) }
+            if (d != null) pictures.wantDrawn(chapter, node, w, h, reader.session.knownPicturePath(chapter, node), { reader.session.picturePath(chapter, node) }, d) { redrawWith(chapter) }
             else pictures.want(chapter, node, w, h, { reader.session.pictureBytes(chapter, node) }) { redrawWith(chapter) }
         }
     }

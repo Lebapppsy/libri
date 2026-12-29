@@ -15,8 +15,9 @@ class AddSheet(private val screen: LibraryScreen) : Sheet() {
             onTap { host.sheets.close(); act() }
         }
         keys(key(Strings.Library.ADD_BOOKS, Icon.FileAdd) { screen.shelf.addFiles() },
-            key(Strings.Library.ADD_PICTURE, Icon.Image) { screen.shelf.addPicture() },
             key(Strings.Library.ADD_FOLDER, Icon.FolderAdd) { screen.shelf.addFolder() })
+        // A row of its own: three across are too narrow for their words on a phone.
+        keys(key(Strings.Library.ADD_PICTURE, Icon.Image) { screen.shelf.addPicture() })
         val rescan = key(Strings.Listen.RESCAN, Icon.Refresh) { screen.rescanAll() }
         // The files left out of a list, back unticked: the only way back to them.
         val n = screen.leftOutCount

@@ -146,17 +146,15 @@ class Pictures(private val threads: Threads, private val covers: File) {
     }
 
     /**
-     * As [want], for a book whose pictures are drawn, not decoded (a reflowed PDF's parts of its pages): `path` runs on the
-     * reading thread and names the picture, `drawer` draws it on the pictures' thread at the very size the page shows it.
+     * As [want], for a book whose pictures are drawn, not decoded (a reflowed PDF's parts of its pages): `known` is the
+     * picture's name, or null and `path` finds it on the reading thread, `drawer` draws it on the pictures' thread at the very size the page shows it.
      * No file is made of the picture and read back, which is most of what such a picture would cost. Main thread.
      */
-    fun wantDrawn(chapter: Int, node: Int, width: Int, height: Int, path: () -> String?, drawer: PictureDrawer, done: () -> Unit) {
+    fun wantDrawn(chapter: Int, node: Int, width: Int, height: Int, known: String?, path: () -> String?, drawer: PictureDrawer, done: () -> Unit) {
         val k = key(chapter, node)
         if (bookPictures.get(k) != null || !asked.add(k)) return
         val run = bookRun
-        threads.reading {
-            val name = try { path() } catch (e: Exception) { null }
-            if (name == null) { threads.main { if (run == bookRun) asked.remove(k) }; return@reading }
+        fun drawn(name: String) {
             threads.pictures {
                 val drawn = try { drawer.draw(name, width, height) } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
                 val sample = drawn?.let { sampleOf(it) }
@@ -173,6 +171,13 @@ class Pictures(private val threads: Threads, private val covers: File) {
                     if (bitmap != null) { kinds[k] = kind; nightKinds[k] = night; bookPictures.put(k, bitmap); done() }
                 }
             }
+        }
+        // The reading thread is asked only when it must be: it may be recognizing a scan's next page just then, and this
+        // page's picture would come after it.
+        if (known != null) { drawn(known); return }
+        threads.reading {
+            val name = try { path() } catch (e: Exception) { null }
+            if (name == null) threads.main { if (run == bookRun) asked.remove(k) } else drawn(name)
         }
     }
 
